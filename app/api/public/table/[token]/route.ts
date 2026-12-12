@@ -1,0 +1,49 @@
+import { NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
+
+// Public: diners are not signed in. The database functions check the table code.
+type Params = { params: Promise<{ token: string }> }
+
+export async function GET(_request: Request, { params }: Params) {
+  const { token } = await params
+  const db = await createClient()
+  const { data, error } = await db.rpc("qr_menu", { p_token: token })
+  if (error) {
+    console.error("qr_menu failed:", error.message)
+    return NextResponse.json({ error: "The menu could not be loaded. Please ask the staff." }, { status: 500 })
+  }
+  if (!data) return NextResponse.json({ error: "This QR code is not active. Please ask the staff." }, { status: 404 })
+  // Extra details only; the menu still works without them
+  const info = await db.rpc("qr_info", { p_token: token })
+  // Null until the cleaning SQL has been run, which hides the button
+  const cleaning = await db.rpc("qr_cleaning", { p_token: token })
+  const highlights = await db.rpc("qr_highlights", { p_token: token })
+  return NextResponse.json({ data: { ...data, info: info.data, cleaning: cleaning.data, highlights: highlights.data } })
+}
+
+export async function POST(request: Request, { params }: Params) {
+  const { token } = await params
+  const body = await request.json().catch(() => null)
+  if (body?.action === "clean") {
+    const { error } = await (await createClient()).rpc("qr_request_cleaning", { p_token: token })
+    if (!error) return NextResponse.json({ ok: true })
+    if (error.code !== "P0001") console.error("qr_request_cleaning failed:", error.message)
+    return NextResponse.json({ error: error.code === "P0001" ? error.message : "Please ask the staff." }, { status: 400 })
+  }
+  if (!body || !Array.isArray(body.items)) return NextResponse.json({ error: "Invalid order" }, { status: 400 })
+
+  const db = await createClient()
+  const { error } = await db.rpc("qr_place_order", {
+    p_token: token,
+    p_items: body.items,
+    p_notes: String(body.notes ?? "").trim() || null,
+    p_key: typeof body.key === "string" ? body.key : null,
+  })
+  if (error) {
+    // P0001 is a message written for the diner; anything else stays in the server log
+    if (error.code !== "P0001") console.error("qr_place_order failed:", error.message)
+    const message = error.code === "P0001" ? error.message : "Your order could not be placed. Please ask the staff."
+    return NextResponse.json({ error: message }, { status: 400 })
+  }
+  return NextResponse.json({ ok: true })
+}

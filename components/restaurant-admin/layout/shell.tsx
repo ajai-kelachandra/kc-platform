@@ -1,0 +1,145 @@
+"use client"
+
+import { createContext, useContext, useEffect, useState } from "react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import { Bell, ChevronDown, Search } from "lucide-react"
+import { RestaurantSidebar } from "@/components/restaurant-admin/layout/sidebar"
+import { OrderAlerts } from "@/components/restaurant-admin/order-alerts"
+import { SoundButton } from "@/components/restaurant-admin/sound-button"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { createClient } from "@/lib/supabase/client"
+import { useScrollbarOnScroll } from "@/lib/use-scrollbar-on-scroll"
+import type { RestaurantContext } from "@/lib/auth/restaurant"
+
+const Context = createContext<RestaurantContext | null>(null)
+const SearchContext = createContext("")
+
+/** The signed-in restaurant and user. Null while it is being loaded. */
+export const useRestaurant = () => useContext(Context)
+/** What is typed in the top search box. */
+export const useSearch = () => useContext(SearchContext)
+
+// Screens that read and save real data. The rest still show examples.
+const LIVE_PAGES = ["/admin/onboarding", "/admin/reports", "/admin/profile", "/admin/branches", "/admin/settings", "/admin/staff", "/admin/kitchen", "/admin/subscription", "/admin/tables", "/admin/dashboard", "/admin/menu", "/admin/orders"]
+const SEARCH_HINTS: Record<string, string> = {
+  "/admin/orders": "Search by table number",
+  "/admin/menu": "Search dishes",
+  "/admin/tables": "Search by table number",
+}
+
+export function RestaurantAdminShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const isLogin = pathname === "/admin/login"
+  const [restaurant, setRestaurant] = useState<RestaurantContext | null>(null)
+  // The search belongs to the page it was typed on
+  const [query, setQuery] = useState({ path: "", text: "" })
+  const search = query.path === pathname ? query.text : ""
+
+  useScrollbarOnScroll()
+
+  useEffect(() => {
+    if (isLogin) return
+    fetch("/api/restaurant/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => setRestaurant(body?.data ?? null))
+      .catch(() => setRestaurant(null))
+  }, [isLogin])
+
+  if (isLogin) return <div className="restaurant-admin min-h-screen bg-[#ECE9E7]">{children}</div>
+
+  const name = restaurant?.restaurant.name ?? ""
+  const email = restaurant?.email ?? ""
+  const userName = email.split("@")[0]
+  const role = restaurant ? restaurant.role.charAt(0) + restaurant.role.slice(1).toLowerCase() : ""
+
+  const isKitchen = restaurant?.role === "KITCHEN"
+
+  const signOut = async () => {
+    await createClient().auth.signOut()
+    router.push("/admin/login")
+    router.refresh()
+  }
+
+  return (
+    <Context.Provider value={restaurant}>
+      <SearchContext.Provider value={search}>
+        <div className="restaurant-admin flex h-screen flex-col overflow-hidden bg-[#ECE9E7]">
+          <header className="flex shrink-0 items-center gap-3 px-3 py-3 md:px-4">
+            <Link href={isKitchen ? "/admin/kitchen" : "/admin/orders"} className="flex w-40 shrink-0 items-center gap-2 text-base font-semibold text-zinc-900 md:w-52">
+              {/* <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black text-[11px] text-white">
+                {name.slice(0, 2).toUpperCase()}
+              </span> */}
+              <span className="truncate">{name}</span>
+            </Link>
+            {SEARCH_HINTS[pathname] && (
+              <div className="relative hidden max-w-sm flex-1 sm:block">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  value={search}
+                  onChange={(e) => setQuery({ path: pathname, text: e.target.value })}
+                  placeholder={SEARCH_HINTS[pathname]}
+                  aria-label={SEARCH_HINTS[pathname]}
+                  className="h-10 w-full rounded-xl bg-white/55 pl-10 pr-3 text-xs focus:bg-white"
+                />
+              </div>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              {restaurant && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-white/60">
+                      <Avatar className="h-9 w-9 rounded-xl">
+                        <AvatarFallback className="rounded-xl bg-white text-xs font-semibold text-zinc-900">
+                          {userName.slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="hidden text-left leading-tight md:block">
+                        <span className="block text-xs text-zinc-900">{userName}</span>
+                        <span className="block text-[10px] text-zinc-500">{role}</span>
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
+                    <p className="px-2 py-1.5 text-[11px] text-zinc-500">{email}</p>
+                    {!isKitchen && (
+                      <DropdownMenuItem asChild className="cursor-pointer rounded-lg text-xs">
+                        <Link href="/admin/profile">Profile</Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={signOut} className="cursor-pointer rounded-lg text-xs text-red-600">
+                      Sign out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {restaurant && <SoundButton />}
+              {restaurant && !isKitchen && (
+              <Link href="/admin/orders" title="Orders" aria-label="Orders" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white">
+                <Bell className="h-4 w-4" strokeWidth={1.75} />
+              </Link>
+              )}
+            </div>
+          </header>
+
+          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+            <RestaurantSidebar />
+            <main className="flex-1 overflow-y-auto px-3 pb-6 md:pl-2 md:pr-4">
+              {!LIVE_PAGES.includes(pathname) && (
+                <p className="mb-2 rounded-xl bg-amber-100/70 px-3 py-2 text-xs text-amber-900">
+                  Sample data: this screen is not connected to your restaurant yet.
+                </p>
+              )}
+              {children}
+            </main>
+          </div>
+        </div>
+        {/* Kitchen logins cannot read tables; their screen has its own sound */}
+        {restaurant && !isKitchen && <OrderAlerts role={restaurant.role} />}
+      </SearchContext.Provider>
+    </Context.Provider>
+  )
+}

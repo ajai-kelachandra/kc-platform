@@ -1,0 +1,94 @@
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Kedebideri:wght@400;500;600;700;800;900&family=Noto+Sans+Nabataean&display=swap');
+@import "tailwindcss";
+
+:root {
+  --background: #f1f3f7;
+  --foreground: #1e2229;
+  --primary-blue: #18181B;
+  --font-family-primary: 'Google Sans', 'Kedebideri', 'Noto Sans Nabataean', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-family-primary);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-family-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom soft drop shadows matching the modern UI reference */
+.card-soft-shadow {
+  box-shadow: 0 4px 20px -2px rgba(18, 24, 40, 0.04), 0 2px 6px -1px rgba(18, 24, 40, 0.02);
+}
+
+.blue-card-shadow {
+  box-shadow: 0 10px 25px -4px rgba(24, 24, 27, 0.35), 0 4px 10px -2px rgba(24, 24, 27, 0.2);
+}
+
+/* Both admin portals: a slim scrollbar with no track, seen only while scrolling.
+   Matched from body so that popups are included. */
+body:has(.restaurant-admin, .super-admin) *::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+body:has(.restaurant-admin, .super-admin) *::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: transparent;
+}
+
+body:has(.restaurant-admin, .super-admin) .is-scrolling::-webkit-scrollbar-thumb {
+  background: #bcb6b0;
+}
+
+/* Firefox has no way to set the width in pixels */
+@supports not selector(::-webkit-scrollbar) {
+  body:has(.restaurant-admin, .super-admin) * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  body:has(.restaurant-admin, .super-admin) .is-scrolling {
+    scrollbar-color: #bcb6b0 transparent;
+  }
+}
+
+/* Landing page: once, a step appears, its line draws to the next one, and so on. Without JavaScript all are shown. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  ol:not([data-play]) > .step-item {
+    opacity: 0;
+  }
+
+  [data-play] > .step-item {
+    animation: step-appear 0.4s ease-out both;
+  }
+
+  [data-play] .step-link {
+    animation: step-link-down 0.5s linear both;
+  }
+}
+
+/* The line runs downwards on phones and across on wide screens */
+@media (min-width: 64rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-play] .step-link {
+    animation-name: step-link-across;
+  }
+}
+
+@keyframes step-link-down {
+  from { transform: scaleY(0); }
+}
+
+@keyframes step-link-across {
+  from { transform: scaleX(0); }
+}
+
+@keyframes step-appear {
+  from { opacity: 0; }
+}
