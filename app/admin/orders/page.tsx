@@ -2,7 +2,7 @@
 
 import { fetchTables } from "@/lib/tables-feed"
 import { showAlert, showConfirm } from "@/components/ui/app-dialogs"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Armchair, BellRing, Plus, Printer, Receipt, Users } from "lucide-react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { useRestaurant, useSearch } from "@/components/restaurant-admin/layout/shell"
@@ -127,12 +127,15 @@ export default function RestaurantOrdersPage() {
   const [adding, setAdding] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   // Tables whose session is being started or stopped, so only their button waits
-  const [changing, setChanging] = useState<string[]>([])
+  const [changing, setChanging] = useState<Record<string, "startSession" | "stopSession">>({})
+  // While a session change is being saved, a routine refresh must not put the old state back on screen
+  const saving = useRef(0)
 
   const load = useCallback((force = false) => {
     return fetchTables(force)
       .then(({ ok, body }) => {
         if (!ok) throw new Error(body?.error)
+        if (!force && saving.current > 0) return
         setTables(body.data)
         setManualAccept(body.manualAccept)
         setRequests(body.requests ?? [])
@@ -149,14 +152,16 @@ export default function RestaurantOrdersPage() {
     return () => clearInterval(timer)
   }, [load])
 
-  const post = async (payload: Record<string, unknown>) => {
+  // With wait false, a saved change returns as soon as the server says yes, and the tables refresh in the background
+  const post = async (payload: Record<string, unknown>, wait = true) => {
     const res = await fetch("/api/restaurant/tables", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).catch(() => null)
     const body = await res?.json().catch(() => null)
-    await load(true)
+    const reload = load(true)
+    if (wait || !res?.ok) await reload
     if (!res?.ok) showAlert(body?.error || "The change could not be saved", "Not saved")
     return !!res?.ok
   }
@@ -169,9 +174,17 @@ export default function RestaurantOrdersPage() {
   }
 
   const changeSession = async (action: "startSession" | "stopSession", id: string) => {
-    setChanging((ids) => [...ids, id])
-    await post({ action, id })
-    setChanging((ids) => ids.filter((other) => other !== id))
+    setChanging((current) => ({ ...current, [id]: action }))
+    saving.current += 1
+    // Show the change at once. If the server refuses it, the reload below puts the real state back.
+    setTables((current) =>
+      current.map((t) =>
+        t.id !== id ? t : action === "startSession" ? { ...t, openedAt: new Date().toISOString() } : { ...t, openedAt: null, orders: [] }
+      )
+    )
+    await post({ action, id }, false)
+    saving.current -= 1
+    setChanging((current) => Object.fromEntries(Object.entries(current).filter(([other]) => other !== id)))
   }
 
   // The most urgent thing a table is asking for: the waiter, then the bill, then cleaning
@@ -262,7 +275,7 @@ export default function RestaurantOrdersPage() {
                     <Chairs count={table.seats - top} color={style.chair} />
                     {canRunSessions && (
                       <button
-                        disabled={changing.includes(table.id)}
+                        disabled={table.id in changing}
                         onClick={async () => {
                           if (!table.openedAt) return changeSession("startSession", table.id)
                           const unpaid = tableTotal(table)
@@ -277,7 +290,7 @@ export default function RestaurantOrdersPage() {
                           table.openedAt ? "bg-white/70 text-zinc-600 hover:bg-white" : "bg-black text-white hover:bg-zinc-800"
                         }`}
                       >
-                        {changing.includes(table.id) ? (table.openedAt ? "Stopping..." : "Starting...") : table.openedAt ? "Stop session" : "Start session"}
+                        {changing[table.id] ? (changing[table.id] === "stopSession" ? "Stopping..." : "Starting...") : table.openedAt ? "Stop session" : "Start session"}
                       </button>
                     )}
                   </div>

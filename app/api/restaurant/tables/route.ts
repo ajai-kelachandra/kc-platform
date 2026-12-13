@@ -152,12 +152,14 @@ export async function POST(request: Request) {
     return done()
   }
 
-  // Everything else acts on one table, which must belong to this restaurant
-  const table = await db.from("restaurant_tables").select("id").eq("id", body.id).eq("restaurant_id", restaurantId).maybeSingle()
-  if (!table.data) return fail("Table not found", 404)
+  // Starting and stopping run on the busiest screen, so they skip the extra table lookup below.
+  // The database only lets staff change sessions of their own restaurant's tables, so another
+  // restaurant's table id is refused there (the codes below all mean "not your table, or no such table").
+  const notYourTable = ["23502", "23503", "22P02", "42501"]
 
   if (body.action === "startSession") {
-    const { error } = await db.from("table_sessions").insert({ table_id: table.data.id, opened_by_user_id: context.userId })
+    const { error } = await db.from("table_sessions").insert({ table_id: body.id, opened_by_user_id: context.userId })
+    if (error?.code && notYourTable.includes(error.code)) return fail("Table not found", 404)
     if (error) return fail(error.code === "23505" ? "This table already has a session" : error.message)
     return done()
   }
@@ -166,13 +168,18 @@ export async function POST(request: Request) {
     const { data, error } = await db
       .from("table_sessions")
       .update({ status: "CLOSED", closed_at: new Date().toISOString() })
-      .eq("table_id", table.data.id)
+      .eq("table_id", body.id)
       .eq("status", "OPEN")
       .select("id")
+    if (error?.code && notYourTable.includes(error.code)) return fail("Table not found", 404)
     if (error) return fail(error.message, 500)
     if (!data.length) return fail("This table has no open session")
     return done()
   }
+
+  // Everything else acts on one table, which must belong to this restaurant
+  const table = await db.from("restaurant_tables").select("id").eq("id", body.id).eq("restaurant_id", restaurantId).maybeSingle()
+  if (!table.data) return fail("Table not found", 404)
 
   // A new code makes the old printed one stop working
   if (body.action === "renewQr") {

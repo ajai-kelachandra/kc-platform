@@ -57,6 +57,9 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   },
 ]
 
+// Placeholder rows shown while the role loads: how many links each group usually has
+const SKELETON_ROWS = [4, 5, 3]
+
 // Remembers whether the side bar was left closed
 const STORAGE_KEY = "admin-sidebar-open"
 
@@ -92,6 +95,30 @@ export function RestaurantSidebar() {
     <nav aria-label="Main" className={`flex shrink-0 px-3 pb-2 md:pb-4 md:pl-4 md:pr-2 ${isWide ? "md:w-56" : ""}`}>
       <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto md:flex-col md:gap-0 md:overflow-hidden md:rounded-2xl md:border md:border-white/70 md:bg-white/45 md:p-2">
         <div className="contents md:block md:min-h-0 md:flex-1 md:overflow-y-auto">
+          {!role && (
+            // Same shape as the real links, so the menu does not jump when it loads
+            <div role="status" aria-label="Loading menu" className="contents animate-pulse md:block">
+              {SKELETON_ROWS.map((rows, index) => (
+                <div key={index} className="contents md:block">
+                  {isWide ? (
+                    <div className={`hidden px-3 pb-2 md:block ${index ? "pt-4" : "pt-1"}`}>
+                      <div className="h-2.5 w-14 rounded bg-zinc-300/60" />
+                    </div>
+                  ) : (
+                    index > 0 && <hr className="mx-2 my-2 hidden border-zinc-300/70 md:block" />
+                  )}
+                  <div className="contents md:block md:space-y-0.5">
+                    {Array.from({ length: rows }, (_, i) => (
+                      <div key={i} className={shape}>
+                        <div className="h-4 w-4 shrink-0 rounded bg-zinc-300/60" />
+                        {isWide && <div className="hidden h-3 flex-1 rounded bg-zinc-300/60 md:block" style={{ maxWidth: `${60 + ((i * 17) % 35)}%` }} />}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {groups.map((group, index) => (
             <div key={group.title} className="contents md:block">
               {isWide ? (
