@@ -49,9 +49,9 @@ export async function proxy(request: NextRequest) {
     },
   })
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // getClaims checks the token here instead of asking the Auth server on every request
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null
 
   // Protected pages require a signed-in user who is an ACTIVE platform admin.
   // /api/platform routes do their own check with requireSuperAdmin().

@@ -1,5 +1,6 @@
 "use client"
 
+import { fetchTables } from "@/lib/tables-feed"
 import { useCallback, useEffect, useState } from "react"
 import { Armchair, Download, Plus, Printer, QrCode, RefreshCw, Trash2, Users, UserCheck } from "lucide-react"
 import QRCode from "qrcode"
@@ -44,11 +45,10 @@ export default function RestaurantTablesPage() {
   const [adding, setAdding] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  const load = useCallback(() => {
-    return fetch("/api/restaurant/tables", { cache: "no-store" })
-      .then(async (res) => {
-        const body = await res.json()
-        if (!res.ok) throw new Error(body.error)
+  const load = useCallback((force = false) => {
+    return fetchTables(force)
+      .then(({ ok, body }) => {
+        if (!ok) throw new Error(body?.error)
         setTables(body.data)
         setError(null)
         setLoaded(true)
@@ -58,7 +58,7 @@ export default function RestaurantTablesPage() {
 
   useEffect(() => {
     load()
-    const timer = setInterval(load, 15000)
+    const timer = setInterval(() => load(), 15000)
     return () => clearInterval(timer)
   }, [load])
 
@@ -71,7 +71,7 @@ export default function RestaurantTablesPage() {
         body: JSON.stringify(payload),
       })
       const body = await res.json().catch(() => null)
-      await load()
+      await load(true)
       if (!res.ok) showAlert(body?.error || "The change could not be saved", "Not saved")
       return res.ok
     } finally {

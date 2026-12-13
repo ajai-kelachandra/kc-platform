@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { formatCurrency } from "@/lib/utils"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { chime } from "@/lib/chime"
+import { fetchTables, forgetTables } from "@/lib/tables-feed"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
 import {
   Dialog,
@@ -46,10 +47,9 @@ export function OrderAlerts({ role }: { role: string }) {
   const canUpdate = ["OWNER", "ADMIN", "MANAGER", "WAITER", "CASHIER", "KITCHEN"].includes(role)
 
   const load = useCallback(() => {
-    return fetch("/api/restaurant/tables", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => {
-        if (!body) return
+    return fetchTables()
+      .then(({ ok, body }) => {
+        if (!ok || !body) return
         const seen = readSeen()
         setManualAccept(body.manualAccept)
         setRequests(((body.requests ?? []) as { id: string; table: string }[]).filter((r) => (snoozed.current.get(r.id) ?? 0) < Date.now()))
@@ -89,6 +89,7 @@ export function OrderAlerts({ role }: { role: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "doneRequest", requestId: id }),
     }).catch(() => null)
+    forgetTables()
     if (res?.ok) setRequests((current) => current.filter((r) => r.id !== id))
     else showAlert("The request could not be updated. Please try again.", "Not saved")
     setIsSaving(false)
@@ -101,6 +102,7 @@ export function OrderAlerts({ role }: { role: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "setOrderStatus", orderId: id, status, reason }),
     }).catch(() => null)
+    forgetTables()
     if (res?.ok) dismiss([id])
     else showAlert("The order could not be updated. Please try again.", "Not saved")
     setIsSaving(false)

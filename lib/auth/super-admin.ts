@@ -16,10 +16,10 @@ export async function getAuthenticatedSuperAdmin(): Promise<{
 }> {
   const supabase = await createClient()
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  // getClaims checks the token locally instead of calling the Auth server
+  const { data: claimsData, error: authError } = await supabase.auth.getClaims()
+  const claims = claimsData?.claims
+  const user = claims?.sub ? { id: claims.sub, email: claims.email } : null
 
   if (authError || !user) {
     return {
@@ -29,11 +29,25 @@ export async function getAuthenticatedSuperAdmin(): Promise<{
     }
   }
 
-  const { data: adminRecord, error: adminError } = await supabase
-    .from("platform_admins")
-    .select("user_id, status")
-    .eq("user_id", user.id)
-    .maybeSingle()
+  // The admin check and the roles lookup do not depend on each other, so they run together
+  const [adminResult, rolesResult] = await Promise.all([
+    supabase.from("platform_admins").select("user_id, status").eq("user_id", user.id).maybeSingle(),
+    supabase
+      .from("platform_user_roles")
+      .select(`
+      role_id,
+      platform_roles (
+        name,
+        platform_role_permissions (
+          platform_permissions (
+            permission_key
+          )
+        )
+      )
+    `)
+      .eq("user_id", user.id),
+  ])
+  const { data: adminRecord, error: adminError } = adminResult
 
   if (adminError) {
     return {
@@ -60,20 +74,7 @@ export async function getAuthenticatedSuperAdmin(): Promise<{
   }
 
   // Fetch roles & permissions
-  const { data: userRoles } = await supabase
-    .from("platform_user_roles")
-    .select(`
-      role_id,
-      platform_roles (
-        name,
-        platform_role_permissions (
-          platform_permissions (
-            permission_key
-          )
-        )
-      )
-    `)
-    .eq("user_id", user.id)
+  const { data: userRoles } = rolesResult
 
   const roles: string[] = []
   const permissionsSet = new Set<string>()

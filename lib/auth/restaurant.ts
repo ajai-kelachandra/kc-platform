@@ -48,15 +48,15 @@ export async function requireRestaurant(allowedRoles?: string[]) {
   })
 
   const db = await createClient()
-  const {
-    data: { user },
-  } = await db.auth.getUser()
-  if (!user) return deny("Please sign in.", 401)
+  // getClaims checks the token locally instead of calling the Auth server
+  const { data: claimsData } = await db.auth.getClaims()
+  const claims = claimsData?.claims
+  if (!claims?.sub) return deny("Please sign in.", 401)
 
-  const found = await resolveRestaurant(db, user.id)
+  const found = await resolveRestaurant(db, claims.sub)
   if ("error" in found) return deny(found.error, 403)
   if (allowedRoles && !allowedRoles.includes(found.role)) return deny("Your role cannot do this.", 403)
 
-  const context: RestaurantContext = { userId: user.id, email: user.email ?? "", ...found }
+  const context: RestaurantContext = { userId: claims.sub, email: claims.email ?? "", ...found }
   return { context, db, response: null }
 }

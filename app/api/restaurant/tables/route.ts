@@ -10,12 +10,26 @@ export async function GET() {
   const { context, db, response } = await requireRestaurant([...SESSION_ROLES])
   if (!context) return response
 
-  const { data, error } = await db
-    .from("restaurant_tables")
-    .select("id, table_number, seating_capacity, qr_token, table_sessions(id, status, opened_at, orders(*, order_items(*)))")
-    .eq("restaurant_id", context.restaurant.id)
-    .eq("is_active", true)
-    .eq("table_sessions.status", "OPEN")
+  // Empty until the cleaning SQL has been run
+  const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+  // The three reads do not depend on each other, so they run together
+  const [tablesResult, settings, requests] = await Promise.all([
+    db
+      .from("restaurant_tables")
+      .select("id, table_number, seating_capacity, qr_token, table_sessions(id, status, opened_at, orders(*, order_items(*)))")
+      .eq("restaurant_id", context.restaurant.id)
+      .eq("is_active", true)
+      .eq("table_sessions.status", "OPEN"),
+    db.from("restaurant_settings").select("order_acceptance_mode").eq("restaurant_id", context.restaurant.id).maybeSingle(),
+    db
+      .from("table_requests")
+      .select("id, created_at, restaurant_tables(table_number)")
+      .eq("restaurant_id", context.restaurant.id)
+      .eq("status", "OPEN")
+      .gte("created_at", since)
+      .order("created_at"),
+  ])
+  const { data, error } = tablesResult
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const tables = (data as Row[])
@@ -42,16 +56,6 @@ export async function GET() {
     }))
     .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }))
 
-  const settings = await db.from("restaurant_settings").select("order_acceptance_mode").eq("restaurant_id", context.restaurant.id).maybeSingle()
-  // Empty until the cleaning SQL has been run
-  const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
-  const requests = await db
-    .from("table_requests")
-    .select("id, created_at, restaurant_tables(table_number)")
-    .eq("restaurant_id", context.restaurant.id)
-    .eq("status", "OPEN")
-    .gte("created_at", since)
-    .order("created_at")
   return NextResponse.json({
     data: tables,
     manualAccept: settings.data?.order_acceptance_mode === "MANUAL",

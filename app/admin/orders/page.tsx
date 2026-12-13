@@ -1,5 +1,6 @@
 "use client"
 
+import { fetchTables } from "@/lib/tables-feed"
 import { showAlert, showConfirm } from "@/components/ui/app-dialogs"
 import { useCallback, useEffect, useState } from "react"
 import { Armchair, BellRing, Plus, Printer, Receipt, Users } from "lucide-react"
@@ -107,11 +108,10 @@ export default function RestaurantOrdersPage() {
   // Tables whose session is being started or stopped, so only their button waits
   const [changing, setChanging] = useState<string[]>([])
 
-  const load = useCallback(() => {
-    return fetch("/api/restaurant/tables", { cache: "no-store" })
-      .then(async (res) => {
-        const body = await res.json()
-        if (!res.ok) throw new Error(body.error)
+  const load = useCallback((force = false) => {
+    return fetchTables(force)
+      .then(({ ok, body }) => {
+        if (!ok) throw new Error(body?.error)
         setTables(body.data)
         setManualAccept(body.manualAccept)
         setError(null)
@@ -123,7 +123,7 @@ export default function RestaurantOrdersPage() {
   // Refresh regularly so session times and other staff's changes show up
   useEffect(() => {
     load()
-    const timer = setInterval(load, 10000)
+    const timer = setInterval(() => load(), 10000)
     return () => clearInterval(timer)
   }, [load])
 
@@ -134,7 +134,7 @@ export default function RestaurantOrdersPage() {
       body: JSON.stringify(payload),
     }).catch(() => null)
     const body = await res?.json().catch(() => null)
-    await load()
+    await load(true)
     if (!res?.ok) showAlert(body?.error || "The change could not be saved", "Not saved")
     return !!res?.ok
   }
