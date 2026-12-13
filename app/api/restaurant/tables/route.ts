@@ -46,6 +46,9 @@ export async function GET() {
           number: o.day_number,
           status: o.status,
           total: Number(o.total_amount),
+          subtotal: Number(o.subtotal),
+          tax: Number(o.tax_amount),
+          serviceCharge: Number(o.service_charge),
           notes: o.customer_notes,
           items: ((o.order_items ?? []) as Row[]).map((i) => ({
             name: lineName(i),

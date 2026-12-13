@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { BUTTON, FIELD, PANEL, PanelTitle } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
+import { useRestaurant } from "@/components/restaurant-admin/layout/shell"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatCurrency } from "@/lib/utils"
 
@@ -62,6 +63,7 @@ export default function RestaurantSubscriptionPage() {
     }
   }
 
+  const access = useRestaurant()?.subscription
   const current = data?.current
   const isTrial = current?.status === "TRIAL"
   const usage = data
@@ -84,6 +86,11 @@ export default function RestaurantSubscriptionPage() {
 
       {data && (
         <>
+          {access?.state === "LOCKED" && (
+            <p role="alert" className="rounded-xl bg-red-100 px-3 py-2 text-xs text-red-700">
+              Your plan has ended, so guests cannot order right now. Ask for a plan below, or contact support to renew. Ordering resumes as soon as the renewal is recorded.
+            </p>
+          )}
           {data.pendingRequest && (
             <p className="rounded-xl bg-amber-100/70 px-3 py-2 text-xs text-amber-900">
               {data.pendingRequest.subject}, sent on {date(data.pendingRequest.createdAt)}. Waiting for approval.

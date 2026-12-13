@@ -5,6 +5,23 @@ type Db = Awaited<ReturnType<typeof createClient>>
 export const TRIAL_DAYS = 14
 
 /**
+ * What the database says about a restaurant's access (see 20261221_subscription_enforcement.sql).
+ * OK and WARN work normally, GRACE still works after the period ended, LOCKED stops guest orders.
+ */
+export type SubscriptionAccess = {
+  state: "OK" | "WARN" | "GRACE" | "LOCKED"
+  status: string | null
+  endsAt: string | null
+  lockAt: string | null
+  daysLeft: number | null
+}
+
+/** A subscription whose paid period has ended but whose status has not been changed yet. */
+export function isLapsed(sub: { status: string; current_period_end: string }) {
+  return ["TRIAL", "ACTIVE", "RENEWAL_DUE", "PAYMENT_PENDING"].includes(sub.status) && new Date(sub.current_period_end) < new Date()
+}
+
+/**
  * Starts a restaurant's 14-day free trial. Returns null if it already has a subscription.
  * The record is held against the cheapest active plan until a paid plan is chosen.
  */

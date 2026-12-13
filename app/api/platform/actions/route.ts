@@ -87,6 +87,47 @@ const ACTIONS: Record<string, { permission?: string; audit?: string; run: (ctx: 
       })
     },
   },
+  "subscription.renew": {
+    permission: "platform.subscriptions.manage",
+    audit: "SUBSCRIPTION_RENEWED",
+    run: async ({ db, body }) => {
+      required(body, "id")
+      const months = Number(body.months ?? 1)
+      if (!Number.isInteger(months) || months < 1 || months > 12) throw new ActionError("Months must be a whole number from 1 to 12")
+
+      const current = await findOne(db, "subscriptions", body.id)
+      if (current.status === "TRIAL") throw new ActionError("This is a trial. Start a paid plan for it instead")
+
+      // Paying before the period ends adds to it; paying after it lapsed starts a new period today
+      const now = new Date()
+      const oldEnd = new Date(current.current_period_end)
+      const early = oldEnd > now
+      const end = new Date(early ? oldEnd : now)
+      end.setMonth(end.getMonth() + months)
+
+      // The payment is written first, so a failure leaves nothing half done
+      const payment = await db.from("subscription_payments").insert({
+        subscription_id: current.id,
+        restaurant_id: current.restaurant_id,
+        // Price always comes from the database, never from the browser
+        amount: Number(current.monthly_amount) * months,
+        currency: current.currency,
+        provider: "MANUAL",
+        provider_payment_id: String(body.reference ?? "").trim().slice(0, 255) || null,
+        status: "SUCCESS",
+        paid_at: now.toISOString(),
+      })
+      if (payment.error) throw new Error(payment.error.message)
+
+      return changeRecord(db, "subscriptions", "SUBSCRIPTION", body.id, {
+        status: "ACTIVE",
+        current_period_start: early ? current.current_period_start : now.toISOString(),
+        current_period_end: end.toISOString(),
+        next_renewal_at: end.toISOString(),
+        grace_period_end: null,
+      })
+    },
+  },
   "subscription.changePlan": {
     permission: "platform.subscriptions.manage",
     audit: "SUBSCRIPTION_PLAN_CHANGED",

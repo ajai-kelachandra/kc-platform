@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
+import type { SubscriptionAccess } from "@/lib/subscriptions"
 
 export const MENU_MANAGERS = ["OWNER", "ADMIN", "MANAGER"]
 
@@ -9,6 +10,8 @@ export type RestaurantContext = {
   email: string
   role: string
   restaurant: { id: string; name: string; address: string }
+  /** Only filled in by /api/restaurant/me */
+  subscription?: SubscriptionAccess | null
 }
 
 /**

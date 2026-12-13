@@ -22,12 +22,17 @@ export const useRestaurant = () => useContext(Context)
 export const useSearch = () => useContext(SearchContext)
 
 // Screens that read and save real data. The rest still show examples.
-const LIVE_PAGES = ["/admin/onboarding", "/admin/reports", "/admin/profile", "/admin/branches", "/admin/settings", "/admin/staff", "/admin/kitchen", "/admin/subscription", "/admin/tables", "/admin/dashboard", "/admin/menu", "/admin/orders"]
+const LIVE_PAGES = ["/admin/onboarding", "/admin/reports", "/admin/profile", "/admin/branches", "/admin/settings", "/admin/staff", "/admin/kitchen", "/admin/subscription", "/admin/tables", "/admin/dashboard", "/admin/menu", "/admin/orders", "/admin/payments"]
 const SEARCH_HINTS: Record<string, string> = {
   "/admin/orders": "Search by table number",
   "/admin/menu": "Search dishes",
   "/admin/tables": "Search by table number",
 }
+
+// A locked restaurant can still see its plan and its own profile, so the owner can renew
+const OPEN_WHEN_LOCKED = ["/admin/subscription", "/admin/profile"]
+const shortDate = (value: string | null) =>
+  value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "long" }) : ""
 
 export function RestaurantAdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -42,10 +47,16 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (isLogin) return
-    fetch("/api/restaurant/me", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => setRestaurant(body?.data ?? null))
-      .catch(() => setRestaurant(null))
+    const load = () =>
+      fetch("/api/restaurant/me", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body) => setRestaurant(body?.data ?? null))
+        .catch(() => setRestaurant(null))
+    load()
+    // Coming back to the tab picks up a renewal (or a lapse) without a full reload
+    const onVisible = () => document.visibilityState === "visible" && load()
+    document.addEventListener("visibilitychange", onVisible)
+    return () => document.removeEventListener("visibilitychange", onVisible)
   }, [isLogin])
 
   if (isLogin) return <div className="restaurant-admin min-h-screen bg-[#ECE9E7]">{children}</div>
@@ -56,6 +67,18 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
   const role = restaurant ? restaurant.role.charAt(0) + restaurant.role.slice(1).toLowerCase() : ""
 
   const isKitchen = restaurant?.role === "KITCHEN"
+
+  // Billing: warn before the plan ends, and ask for a renewal once it has lapsed
+  const plan = restaurant?.subscription
+  const canBill = restaurant?.role === "OWNER" || restaurant?.role === "ADMIN"
+  const isLocked = plan?.state === "LOCKED"
+  const showLock = isLocked && !OPEN_WHEN_LOCKED.includes(pathname)
+  const billingNotice =
+    canBill && plan?.state === "WARN"
+      ? `Your plan ends ${plan.daysLeft === 0 ? "today" : `in ${plan.daysLeft} ${plan.daysLeft === 1 ? "day" : "days"}`} (${shortDate(plan.endsAt)}). Renew to keep taking orders.`
+      : canBill && plan?.state === "GRACE"
+        ? `Your plan has ended. Guests can order until ${shortDate(plan.lockAt)}, then ordering stops. Renew now.`
+        : null
 
   const signOut = async () => {
     await createClient().auth.signOut()
@@ -128,17 +151,39 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
           <div className="flex min-h-0 flex-1 flex-col md:flex-row">
             <RestaurantSidebar />
             <main className="flex-1 overflow-y-auto px-3 pb-6 md:pl-2 md:pr-4">
-              {!LIVE_PAGES.includes(pathname) && (
+              {billingNotice && (
+                <p role="status" className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-100 px-3 py-2 text-xs text-amber-900">
+                  <span>{billingNotice}</span>
+                  <Link href="/admin/subscription" className="font-semibold underline">View plan</Link>
+                </p>
+              )}
+              {!showLock && !LIVE_PAGES.includes(pathname) && (
                 <p className="mb-2 rounded-xl bg-amber-100/70 px-3 py-2 text-xs text-amber-900">
                   Sample data: this screen is not connected to your restaurant yet.
                 </p>
               )}
-              {children}
+              {showLock ? (
+                <section role="alert" className="mx-auto mt-10 max-w-md space-y-3 rounded-2xl border border-white/70 bg-white/60 p-6 text-center">
+                  <h1 className="text-base text-zinc-900">Your plan has ended</h1>
+                  <p className="text-xs text-zinc-600">
+                    Guests cannot place orders from the table QR codes until the plan is renewed. Your menu, tables and orders are safe.
+                  </p>
+                  {canBill ? (
+                    <Link href="/admin/subscription" className="inline-flex rounded-xl bg-black px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800">
+                      Renew your plan
+                    </Link>
+                  ) : (
+                    <p className="text-xs text-zinc-600">Please ask the owner to renew the plan.</p>
+                  )}
+                </section>
+              ) : (
+                children
+              )}
             </main>
           </div>
         </div>
         {/* Kitchen logins cannot read tables; their screen has its own sound */}
-        {restaurant && !isKitchen && <OrderAlerts role={restaurant.role} />}
+        {restaurant && !isKitchen && !isLocked && <OrderAlerts role={restaurant.role} />}
       </SearchContext.Provider>
     </Context.Provider>
   )

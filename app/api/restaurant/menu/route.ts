@@ -4,8 +4,10 @@ import { requireRestaurant, MENU_MANAGERS } from "@/lib/auth/restaurant"
 
 type Row = Record<string, any>
 
+const STAFF_ROLES = [...MENU_MANAGERS, "WAITER", "CASHIER", "KITCHEN"]
+
 export async function GET() {
-  const { context, db, response } = await requireRestaurant([...MENU_MANAGERS, "WAITER", "CASHIER"])
+  const { context, db, response } = await requireRestaurant(STAFF_ROLES)
   if (!context) return response
 
   const [categories, items] = await Promise.all([
@@ -28,11 +30,12 @@ function text(value: unknown, label: string, max: number, required = true) {
 }
 
 export async function POST(request: Request) {
-  const { context, db, response } = await requireRestaurant(MENU_MANAGERS)
+  const body: Row = await request.json().catch(() => ({}))
+  // Any floor or kitchen staff can mark a dish sold out; everything else on the menu is for managers
+  const { context, db, response } = await requireRestaurant(body.action === "setAvailability" ? STAFF_ROLES : MENU_MANAGERS)
   if (!context) return response
 
   const restaurantId = context.restaurant.id
-  const body: Row = await request.json().catch(() => ({}))
   const now = () => new Date().toISOString()
 
   // Every update and delete is limited to this restaurant, and must actually change a row

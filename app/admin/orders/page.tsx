@@ -9,6 +9,8 @@ import { useRestaurant, useSearch } from "@/components/restaurant-admin/layout/s
 import { BUTTON, PANEL, SOFT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
 import { AddTableDialog } from "@/components/restaurant-admin/add-table-dialog"
 import { TableQr, printTableQrs } from "@/components/restaurant-admin/table-qr"
+import { DishAvailability } from "@/components/restaurant-admin/dish-availability"
+import { BillDialog } from "@/components/restaurant-admin/bill-dialog"
 import { formatCurrency } from "@/lib/utils"
 import { isVoid } from "@/lib/order-status"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
@@ -20,7 +22,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-type Order = { id: string; number?: number | null; status: string; total: number; items: { name: string; quantity: number; total: number }[] }
+type Order = {
+  id: string
+  number?: number | null
+  status: string
+  total: number
+  subtotal: number
+  tax: number
+  serviceCharge: number
+  items: { name: string; quantity: number; total: number }[]
+}
 type Table = { id: string; number: string; seats: number; openedAt: string | null; token: string; orders: Order[] }
 
 const tableTotal = (table: Table) =>
@@ -95,6 +106,9 @@ export default function RestaurantOrdersPage() {
   const role = restaurant?.role ?? ""
   const canManage = ["OWNER", "ADMIN", "MANAGER"].includes(role)
   const canRunSessions = canManage || role === "WAITER" || role === "CASHIER"
+  // Waiters can serve and start tables, but only the cashier and managers take money
+  const canTakePayment = canManage || role === "CASHIER"
+  const [billingId, setBillingId] = useState<string | null>(null)
 
   const [tables, setTables] = useState<Table[]>([])
   const [manualAccept, setManualAccept] = useState(false)
@@ -153,6 +167,7 @@ export default function RestaurantOrdersPage() {
   }
 
   const selected = tables.find((t) => t.id === selectedId) ?? null
+  const billing = tables.find((t) => t.id === billingId) ?? null
   const query = search.trim().toLowerCase()
   const visible = tables.filter(
     (t) => (filter === "ALL" || stateOf(t) === filter) && (!query || `table ${t.number}`.toLowerCase().includes(query))
@@ -166,6 +181,7 @@ export default function RestaurantOrdersPage() {
   return (
     <div className="space-y-5">
       <RestaurantTopbar title={`Welcome back, ${userName} 👋`} subtitle="Here is what is happening on your floor right now.">
+        <DishAvailability />
         {FILTERS.map((f) => (
           <button key={f.id} onClick={() => setFilter(f.id)} className={`${SOFT} ${filter === f.id ? "!bg-white text-zinc-900 shadow-sm" : ""}`}>
             {f.label}
@@ -233,8 +249,14 @@ export default function RestaurantOrdersPage() {
                       <button
                         disabled={changing.includes(table.id)}
                         onClick={async () => {
-                          if (!table.openedAt) changeSession("startSession", table.id)
-                          else if (await showConfirm(`Stop the session for table ${table.number}?`)) changeSession("stopSession", table.id)
+                          if (!table.openedAt) return changeSession("startSession", table.id)
+                          const unpaid = tableTotal(table)
+                          // Stopping a table with a bill does not take payment, so say so
+                          const message =
+                            unpaid > 0
+                              ? `Table ${table.number} has an unpaid bill of ${formatCurrency(unpaid)}. Stopping the session will NOT record a payment. Use Take payment instead. Stop anyway?`
+                              : `Stop the session for table ${table.number}?`
+                          if (await showConfirm(message, { danger: unpaid > 0 })) changeSession("stopSession", table.id)
                         }}
                         className={`w-full rounded-lg py-1 text-[11px] disabled:opacity-50 ${
                           table.openedAt ? "bg-white/70 text-zinc-600 hover:bg-white" : "bg-black text-white hover:bg-zinc-800"
@@ -325,6 +347,11 @@ export default function RestaurantOrdersPage() {
                   {selected.orders.length > 0 && (
                     <p className="text-right text-sm font-bold text-zinc-900">Total {formatCurrency(tableTotal(selected))}</p>
                   )}
+                  {canTakePayment && tableTotal(selected) > 0 && (
+                    <button onClick={() => setBillingId(selected.id)} className={`${BUTTON} w-full`}>
+                      <Receipt className="h-3.5 w-3.5" /> Bill and take payment
+                    </button>
+                  )}
                 </div>
               ) : (
                 <p className="rounded-xl bg-[#ECE9E7] p-3 text-[11px] text-zinc-500">No order. Start a session to let guests order.</p>
@@ -351,6 +378,21 @@ export default function RestaurantOrdersPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {billing && (
+        <BillDialog
+          key={billing.id}
+          restaurantName={restaurant?.restaurant.name ?? ""}
+          tableId={billing.id}
+          tableNumber={billing.number}
+          orders={billing.orders}
+          onClose={() => setBillingId(null)}
+          onChanged={() => {
+            setSelectedId(null)
+            load(true)
+          }}
+        />
+      )}
 
       <AddTableDialog open={adding} onOpenChange={setAdding} isSaving={isSaving} onAdd={(number, seats) => send({ action: "addTable", number, seats })} />
     </div>

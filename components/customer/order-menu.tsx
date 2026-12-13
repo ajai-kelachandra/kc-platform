@@ -55,6 +55,9 @@ export function OrderMenu({ token }: { token: string }) {
   const [isSending, setIsSending] = useState(false)
   // Sending the same basket again keeps the same key, so it cannot become two orders
   const attempt = useRef({ basket: "", key: "" })
+  // Names of dishes seen on the menu, and the ones that sold out while in the basket
+  const dishNames = useRef(new Map<string, string>())
+  const [soldOut, setSoldOut] = useState<string[]>([])
   const url = `/api/public/table/${encodeURIComponent(token)}`
 
   const load = useCallback(() => {
@@ -107,6 +110,16 @@ export function OrderMenu({ token }: { token: string }) {
     const timer = setInterval(load, 15000)
     return () => clearInterval(timer)
   }, [load])
+
+  // A dish in the basket that the restaurant has since sold out is taken out, and the guest is told
+  useEffect(() => {
+    if (!menu) return
+    menu.items.forEach((i) => dishNames.current.set(i.id, i.name))
+    const gone = Object.entries(cart).filter(([, l]) => l.quantity > 0 && !menu.items.some((i) => i.id === l.id))
+    if (!gone.length) return
+    setSoldOut((prev) => [...new Set([...prev, ...gone.map(([, l]) => dishNames.current.get(l.id) ?? "A dish")])])
+    setCart((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !gone.some(([g]) => g === key))))
+  }, [menu, cart])
 
   if (!menu) {
     return (
@@ -318,6 +331,12 @@ export function OrderMenu({ token }: { token: string }) {
           )}
         </header>
 
+        {soldOut.length > 0 && (
+          <p role="status" className={`${notice} flex items-start justify-between gap-3`}>
+            <span>{soldOut.join(", ")} just sold out and was taken out of your cart.</span>
+            <button onClick={() => setSoldOut([])} className="shrink-0 font-semibold underline">OK</button>
+          </p>
+        )}
         {menu.accepting === false && <p className={notice}>The restaurant is not taking orders right now. You can still look at the menu.</p>}
         {!menu.open && menu.accepting !== false && <p className={notice}>To order, please ask the staff to start your table. You can look at the menu now.</p>}
 
@@ -489,6 +508,11 @@ export function OrderMenu({ token }: { token: string }) {
             </DialogHeader>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5">
+              {soldOut.length > 0 && (
+                <p role="status" className="mt-2 rounded-xl bg-amber-100 px-3 py-2 text-xs text-amber-900">
+                  {soldOut.join(", ")} just sold out and was taken out of your cart.
+                </p>
+              )}
               {lines.length === 0 && <p className="py-8 text-center text-xs text-zinc-500">Your cart is empty.</p>}
               <ul className="divide-y divide-zinc-100">
                 {lines.map((line) => {

@@ -10,6 +10,7 @@ import {
   UtensilsCrossed,
   QrCode,
   ChefHat,
+  Banknote,
   Users,
   BarChart3,
   MessageSquare,
@@ -32,6 +33,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       { title: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
       { title: "Orders", href: "/admin/orders", icon: ClipboardList },
       { title: "Kitchen", href: "/admin/kitchen", icon: ChefHat },
+      { title: "Payments", href: "/admin/payments", icon: Banknote },
       { title: "Tables & QR", href: "/admin/tables", icon: QrCode },
     ],
   },
@@ -77,7 +79,11 @@ export function RestaurantSidebar() {
     ? []
     : role === "KITCHEN"
       ? [{ title: "Service", items: GROUPS[0].items.filter((item) => item.href === "/admin/kitchen") }]
-      : GROUPS
+      : GROUPS.map((group) => ({
+          ...group,
+          // Only the people who handle money see payments
+          items: group.items.filter((item) => item.href !== "/admin/payments" || ["OWNER", "ADMIN", "MANAGER", "CASHIER"].includes(role)),
+        }))
 
   // Names show beside the icons when open. Small screens keep a row of icons.
   const shape = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isWide ? "md:w-full md:justify-start md:gap-3 md:px-3" : ""}`

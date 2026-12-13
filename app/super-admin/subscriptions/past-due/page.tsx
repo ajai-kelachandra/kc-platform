@@ -17,16 +17,20 @@ import { formatDate, formatCurrency } from "@/lib/utils"
 import { usePlatformData, runAction } from "@/lib/platform-client"
 import { DataStatus } from "@/components/super-admin/data-status"
 import { Subscription } from "@/types/platform"
+import { isLapsed } from "@/lib/subscriptions"
 
 export default function PastDueSubscriptionsPage() {
   const { data, loading, error, reload } = usePlatformData<Subscription[]>("subscriptions", [])
+  // Includes plans whose period ended but whose status was never changed, which are locked all the same
   const pastDueList = data.filter(
-    (s) => s.status === "PAST_DUE" || s.status === "GRACE_PERIOD" || s.status === "RENEWAL_DUE"
+    (s) => s.status === "PAST_DUE" || s.status === "GRACE_PERIOD" || s.status === "RENEWAL_DUE" || isLapsed(s)
   )
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedSub, setSelectedSub] = useState<Subscription | null>(null)
-  const [actionType, setActionType] = useState<"extend" | "suspend" | null>(null)
+  const [actionType, setActionType] = useState<"extend" | "suspend" | "renew" | null>(null)
   const [reason, setReason] = useState("")
+  const [months, setMonths] = useState(1)
+  const [reference, setReference] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const filtered = pastDueList.filter((s) =>
@@ -37,12 +41,17 @@ export default function PastDueSubscriptionsPage() {
   const handleActionConfirm = async () => {
     if (!selectedSub || !actionType) return
     setIsSubmitting(true)
-    const action = actionType === "extend" ? "subscription.extendGrace" : "subscription.suspend"
-    if (await runAction(action, { id: selectedSub.id, reason })) {
+    const done =
+      actionType === "renew"
+        ? await runAction("subscription.renew", { id: selectedSub.id, months, reference })
+        : await runAction(actionType === "extend" ? "subscription.extendGrace" : "subscription.suspend", { id: selectedSub.id, reason })
+    if (done) {
       await reload()
       setActionType(null)
       setSelectedSub(null)
       setReason("")
+      setMonths(1)
+      setReference("")
     }
     setIsSubmitting(false)
   }
@@ -137,6 +146,15 @@ export default function PastDueSubscriptionsPage() {
                       <button
                         onClick={() => {
                           setSelectedSub(sub)
+                          setActionType("renew")
+                        }}
+                        className="h-7 px-2.5 rounded-full bg-[#18181B] text-[10px] font-semibold text-white hover:bg-[#3F3F46] transition-colors"
+                      >
+                        Record Payment
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedSub(sub)
                           setActionType("extend")
                         }}
                         className="h-7 px-2.5 rounded-full bg-zinc-50 border border-zinc-200/80 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-100 transition-colors"
@@ -167,23 +185,56 @@ export default function PastDueSubscriptionsPage() {
             <DialogTitle className="text-sm font-bold text-zinc-900">
               {actionType === "extend" && `Extend Grace Window: ${selectedSub?.restaurant_name}`}
               {actionType === "suspend" && `Suspend Tenant for Non-Payment: ${selectedSub?.restaurant_name}`}
+              {actionType === "renew" && `Record Payment: ${selectedSub?.restaurant_name}`}
             </DialogTitle>
             <DialogDescription className="text-xs text-zinc-500 mt-1">
-              Provide justification for this administrative adjustment.
+              {actionType === "renew"
+                ? "Record a payment received outside the app. The plan becomes active and guest ordering resumes."
+                : "Provide justification for this administrative adjustment."}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-1.5 py-2">
-            <label className="text-[11px] font-semibold text-zinc-700">Reason (Required)</label>
-            <Textarea
-              placeholder="Provide context for this billing action..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={3}
-              className="rounded-2xl text-xs"
-              required
-            />
-          </div>
+          {actionType === "renew" ? (
+            <div className="space-y-3 py-2">
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold text-zinc-700">Months paid</span>
+                <select
+                  value={months}
+                  onChange={(e) => setMonths(Number(e.target.value))}
+                  className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs"
+                >
+                  {[1, 2, 3, 6, 12].map((m) => (
+                    <option key={m} value={m}>
+                      {m} {m === 1 ? "month" : "months"}
+                      {selectedSub ? ` - ${formatCurrency(Number(selectedSub.monthly_amount) * m)}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold text-zinc-700">Payment reference (optional)</span>
+                <input
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  maxLength={255}
+                  placeholder="UPI or bank transaction id"
+                  className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs"
+                />
+              </label>
+            </div>
+          ) : (
+            <div className="space-y-1.5 py-2">
+              <label className="text-[11px] font-semibold text-zinc-700">Reason (Required)</label>
+              <Textarea
+                placeholder="Provide context for this billing action..."
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={3}
+                className="rounded-2xl text-xs"
+                required
+              />
+            </div>
+          )}
 
           <DialogFooter className="gap-2 pt-2">
             <button
@@ -195,12 +246,12 @@ export default function PastDueSubscriptionsPage() {
             </button>
             <button
               onClick={handleActionConfirm}
-              disabled={isSubmitting || !reason.trim()}
+              disabled={isSubmitting || (actionType !== "renew" && !reason.trim())}
               className={`rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-xs ${
                 actionType === "suspend" ? "bg-[#EF4444] hover:bg-[#dc2626]" : "bg-[#18181B] hover:bg-[#3F3F46]"
               }`}
             >
-              {isSubmitting ? "Processing..." : "Confirm Action"}
+              {isSubmitting ? "Processing..." : actionType === "renew" ? "Record Payment" : "Confirm Action"}
             </button>
           </DialogFooter>
         </DialogContent>

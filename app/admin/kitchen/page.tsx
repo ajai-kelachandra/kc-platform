@@ -7,6 +7,7 @@ import { BUTTON, PANEL, SOFT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { useRestaurant } from "@/components/restaurant-admin/layout/shell"
 import { chime } from "@/lib/chime"
+import { DishAvailability } from "@/components/restaurant-admin/dish-availability"
 
 type Order = {
   id: string
@@ -76,6 +77,7 @@ export default function RestaurantKitchenPage() {
   return (
     <div className="space-y-5">
       <RestaurantTopbar title="Kitchen" subtitle="Oldest orders first. This screen refreshes by itself.">
+        <DishAvailability />
         <button onClick={() => document.documentElement.requestFullscreen?.()} className={SOFT}>
           <Maximize className="h-3.5 w-3.5" /> Full screen
         </button>

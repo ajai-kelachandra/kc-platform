@@ -13,12 +13,17 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "The menu could not be loaded. Please ask the staff." }, { status: 500 })
   }
   if (!data) return NextResponse.json({ error: "This QR code is not active. Please ask the staff." }, { status: 404 })
-  // Extra details only; the menu still works without them
-  const info = await db.rpc("qr_info", { p_token: token })
-  // Null until the cleaning SQL has been run, which hides the button
-  const cleaning = await db.rpc("qr_cleaning", { p_token: token })
-  const highlights = await db.rpc("qr_highlights", { p_token: token })
-  return NextResponse.json({ data: { ...data, info: info.data, cleaning: cleaning.data, highlights: highlights.data } })
+  // Extra details only; the menu still works without them. They do not depend on each other, so they run together.
+  // The cleaning and lock answers are null until their SQL files have been run, which hides the button / locks nothing.
+  const [info, cleaning, highlights, locked] = await Promise.all([
+    db.rpc("qr_info", { p_token: token }),
+    db.rpc("qr_cleaning", { p_token: token }),
+    db.rpc("qr_highlights", { p_token: token }),
+    db.rpc("qr_subscription_locked", { p_token: token }),
+  ])
+  // A restaurant whose plan has lapsed shows the menu but takes no orders (the database refuses them too)
+  const lock = locked.data === true ? { accepting: false } : {}
+  return NextResponse.json({ data: { ...data, ...lock, info: info.data, cleaning: cleaning.data, highlights: highlights.data } })
 }
 
 export async function POST(request: Request, { params }: Params) {
