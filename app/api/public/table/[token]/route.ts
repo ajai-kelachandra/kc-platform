@@ -15,24 +15,33 @@ export async function GET(_request: Request, { params }: Params) {
   if (!data) return NextResponse.json({ error: "This QR code is not active. Please ask the staff." }, { status: 404 })
   // Extra details only; the menu still works without them. They do not depend on each other, so they run together.
   // The cleaning and lock answers are null until their SQL files have been run, which hides the button / locks nothing.
-  const [info, cleaning, highlights, locked] = await Promise.all([
+  const [info, cleaning, highlights, locked, requests] = await Promise.all([
     db.rpc("qr_info", { p_token: token }),
     db.rpc("qr_cleaning", { p_token: token }),
     db.rpc("qr_highlights", { p_token: token }),
     db.rpc("qr_subscription_locked", { p_token: token }),
+    db.rpc("qr_requests", { p_token: token }),
   ])
   // A restaurant whose plan has lapsed shows the menu but takes no orders (the database refuses them too)
   const lock = locked.data === true ? { accepting: false } : {}
-  return NextResponse.json({ data: { ...data, ...lock, info: info.data, cleaning: cleaning.data, highlights: highlights.data } })
+  // Null until the waiter-call SQL has been run, which hides those two buttons
+  const open = requests.error ? null : requests.data
+  return NextResponse.json({ data: { ...data, ...lock, info: info.data, cleaning: cleaning.data, highlights: highlights.data, requests: open } })
 }
 
 export async function POST(request: Request, { params }: Params) {
   const { token } = await params
   const body = await request.json().catch(() => null)
-  if (body?.action === "clean") {
-    const { error } = await (await createClient()).rpc("qr_request_cleaning", { p_token: token })
+  if (body?.action === "clean" || body?.action === "help") {
+    const db = await createClient()
+    const kind = String(body.kind ?? "")
+    if (body.action === "help" && !["WAITER", "BILL"].includes(kind)) return NextResponse.json({ error: "Please ask the staff." }, { status: 400 })
+    const { error } =
+      body.action === "clean"
+        ? await db.rpc("qr_request_cleaning", { p_token: token })
+        : await db.rpc("qr_request_help", { p_token: token, p_kind: kind })
     if (!error) return NextResponse.json({ ok: true })
-    if (error.code !== "P0001") console.error("qr_request_cleaning failed:", error.message)
+    if (error.code !== "P0001") console.error("table request failed:", error.message)
     return NextResponse.json({ error: error.code === "P0001" ? error.message : "Please ask the staff." }, { status: 400 })
   }
   if (!body || !Array.isArray(body.items)) return NextResponse.json({ error: "Invalid order" }, { status: 400 })

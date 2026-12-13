@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowRight, ClipboardList, Home, LayoutGrid, Minus, Plus, Search, ShoppingCart, Sparkles } from "lucide-react"
+import { ArrowRight, BellRing, ClipboardList, Home, LayoutGrid, Minus, Plus, Receipt, Search, ShoppingCart, Sparkles } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -22,6 +22,8 @@ type Menu = {
   orders: GuestOrder[]
   // Null until the cleaning SQL has been run
   cleaning?: boolean | null
+  // Kinds of request waiting for this table, such as ["WAITER"]. Null until the waiter-call SQL has been run
+  requests?: string[] | null
   // Null until the highlights SQL has been run
   highlights?: { offer: { message: string | null; itemId: string | null } | null; bestsellers: string[] } | null
 }
@@ -153,6 +155,12 @@ export function OrderMenu({ token }: { token: string }) {
   const service = share(menu.serviceRate)
   const total = subtotal + tax + service
   const canOrder = menu.open && menu.accepting !== false
+  // Each button shows only if its SQL has been run, and says so once staff have been called
+  const helpButtons = [
+    { kind: "WAITER" as const, icon: BellRing, ask: "Call waiter", done: "Waiter called", waiting: menu.requests?.includes("WAITER"), available: menu.requests != null },
+    { kind: "BILL" as const, icon: Receipt, ask: "Ask for bill", done: "Bill requested", waiting: menu.requests?.includes("BILL"), available: menu.requests != null },
+    { kind: "CLEAN" as const, icon: Sparkles, ask: "Clean table", done: "Cleaning requested", waiting: !!menu.cleaning, available: menu.cleaning != null },
+  ].filter((b) => b.available)
 
   const noteField = (line: (typeof lines)[number], dish: string) => (
     <input
@@ -165,11 +173,11 @@ export function OrderMenu({ token }: { token: string }) {
     />
   )
 
-  const askToClean = async () => {
+  const askForHelp = async (kind: "CLEAN" | "WAITER" | "BILL") => {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "clean" }),
+      body: JSON.stringify(kind === "CLEAN" ? { action: "clean" } : { action: "help", kind }),
     }).catch(() => null)
     const body = await res?.json().catch(() => null)
     await load()
@@ -340,15 +348,20 @@ export function OrderMenu({ token }: { token: string }) {
         {menu.accepting === false && <p className={notice}>The restaurant is not taking orders right now. You can still look at the menu.</p>}
         {!menu.open && menu.accepting !== false && <p className={notice}>To order, please ask the staff to start your table. You can look at the menu now.</p>}
 
-        {menu.open && menu.cleaning != null && (
-          <button
-            onClick={askToClean}
-            disabled={menu.cleaning}
-            className="mx-3 mt-2.5 flex h-10 w-[calc(100%-1.5rem)] items-center justify-center gap-2 rounded-xl border border-black/10 bg-white text-[11px] font-semibold text-zinc-900 disabled:text-[#8A6D32]"
-          >
-            <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-[#8A6D32]" />
-            <span role="status">{menu.cleaning ? "Cleaning requested. Staff are on the way." : "Ask to clean table"}</span>
-          </button>
+        {menu.open && helpButtons.length > 0 && (
+          <div className="mx-3 mt-2.5 grid gap-2" style={{ gridTemplateColumns: `repeat(${helpButtons.length}, minmax(0, 1fr))` }}>
+            {helpButtons.map((b) => (
+              <button
+                key={b.kind}
+                onClick={() => askForHelp(b.kind)}
+                disabled={b.waiting}
+                className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-black/10 bg-white px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-zinc-900 disabled:text-[#8A6D32]"
+              >
+                <b.icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#8A6D32]" />
+                <span role="status">{b.waiting ? b.done : b.ask}</span>
+              </button>
+            ))}
+          </div>
         )}
 
         {view === "orders" ? (

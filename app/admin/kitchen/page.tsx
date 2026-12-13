@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Maximize } from "lucide-react"
+import { Maximize, Printer } from "lucide-react"
+import { printKot } from "@/lib/print-kot"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { BUTTON, PANEL, SOFT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
@@ -32,7 +33,9 @@ export default function RestaurantKitchenPage() {
   const [error, setError] = useState<string | null>(null)
   const [savingId, setSavingId] = useState<string | null>(null)
   // Owners and managers get the popup and its sound; a kitchen login only has this screen
-  const isKitchenLogin = useRestaurant()?.role === "KITCHEN"
+  const restaurant = useRestaurant()
+  const isKitchenLogin = restaurant?.role === "KITCHEN"
+  const restaurantName = restaurant?.restaurant.name ?? ""
   const known = useRef<Set<string> | null>(null)
 
   useEffect(() => {
@@ -120,9 +123,19 @@ export default function RestaurantKitchenPage() {
                       ))}
                     </ul>
                     {order.notes && <p className="rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">{order.notes}</p>}
-                    <button disabled={savingId === order.id} onClick={() => move(order.id, column.next)} className={`${BUTTON} w-full !py-3 !text-sm`}>
-                      {column.action}
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => printKot({ restaurant: restaurantName, table: order.table, number: order.number, createdAt: order.createdAt, notes: order.notes, items: order.items })}
+                        aria-label={`Print ticket for table ${order.table}`}
+                        title="Print kitchen ticket"
+                        className={`${SOFT} shrink-0 !px-3`}
+                      >
+                        <Printer className="h-4 w-4" />
+                      </button>
+                      <button disabled={savingId === order.id} onClick={() => move(order.id, column.next)} className={`${BUTTON} flex-1 !py-3 !text-sm`}>
+                        {column.action}
+                      </button>
+                    </div>
                   </article>
                 )
               })}

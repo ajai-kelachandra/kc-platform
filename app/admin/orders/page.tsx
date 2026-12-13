@@ -11,6 +11,7 @@ import { AddTableDialog } from "@/components/restaurant-admin/add-table-dialog"
 import { TableQr, printTableQrs } from "@/components/restaurant-admin/table-qr"
 import { DishAvailability } from "@/components/restaurant-admin/dish-availability"
 import { BillDialog } from "@/components/restaurant-admin/bill-dialog"
+import { printKot } from "@/lib/print-kot"
 import { formatCurrency } from "@/lib/utils"
 import { isVoid } from "@/lib/order-status"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
@@ -26,6 +27,8 @@ type Order = {
   id: string
   number?: number | null
   status: string
+  createdAt?: string
+  notes?: string | null
   total: number
   subtotal: number
   tax: number
@@ -54,6 +57,8 @@ const FILTERS = [
   { id: "FREE", label: "Free" },
 ] as const
 
+
+const REQUEST_LABEL: Record<string, string> = { WAITER: "Calling waiter", BILL: "Wants the bill", CLEAN: "Needs cleaning" }
 
 const stateOf = (table: Table) => (table.openedAt ? "OPEN" : "FREE")
 
@@ -112,6 +117,8 @@ export default function RestaurantOrdersPage() {
 
   const [tables, setTables] = useState<Table[]>([])
   const [manualAccept, setManualAccept] = useState(false)
+  // Guests asking for the waiter, the bill or cleaning
+  const [requests, setRequests] = useState<{ id: string; table: string; kind: string }[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("ALL")
@@ -128,6 +135,7 @@ export default function RestaurantOrdersPage() {
         if (!ok) throw new Error(body?.error)
         setTables(body.data)
         setManualAccept(body.manualAccept)
+        setRequests(body.requests ?? [])
         setError(null)
         setLoaded(true)
       })
@@ -166,6 +174,11 @@ export default function RestaurantOrdersPage() {
     setChanging((ids) => ids.filter((other) => other !== id))
   }
 
+  // The most urgent thing a table is asking for: the waiter, then the bill, then cleaning
+  const calling = (table: Table) => {
+    const kinds = requests.filter((r) => r.table === table.number).map((r) => r.kind)
+    return ["WAITER", "BILL", "CLEAN"].find((kind) => kinds.includes(kind)) ?? null
+  }
   const selected = tables.find((t) => t.id === selectedId) ?? null
   const billing = tables.find((t) => t.id === billingId) ?? null
   const query = search.trim().toLowerCase()
@@ -239,8 +252,10 @@ export default function RestaurantOrdersPage() {
                       className={`flex h-20 w-full flex-col items-center justify-center rounded-xl border ${style.table}`}
                     >
                       <span className="text-lg">{table.number}</span>
-                      <span className={`text-[10px] ${hasNewOrder(table) ? "rounded-md bg-rose-100 px-1.5 text-rose-700" : "text-zinc-500"}`}>
-                        {table.openedAt ? (hasNewOrder(table) ? "New order" : formatCurrency(tableTotal(table))) : `${table.seats} seats`}
+                      <span className={`text-[10px] ${hasNewOrder(table) || calling(table) ? "rounded-md bg-rose-100 px-1.5 text-rose-700" : "text-zinc-500"}`}>
+                        {table.openedAt
+                          ? hasNewOrder(table) ? "New order" : calling(table) ? REQUEST_LABEL[calling(table)!] : formatCurrency(tableTotal(table))
+                          : `${table.seats} seats`}
                       </span>
                       {table.openedAt && <span className="text-[10px] text-zinc-400">{elapsed(table.openedAt)}</span>}
                     </button>
@@ -289,7 +304,17 @@ export default function RestaurantOrdersPage() {
                           <span className="tabular-nums">{formatCurrency(order.total)}</span>
                         </div>
                         <p className="text-[11px] text-zinc-500">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
-                        <OrderActions status={order.status} manualAccept={manualAccept} busy={isSaving} onChange={(status, reason) => setStatus(order.id, status, reason)} />
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            onClick={() => printKot({ restaurant: restaurant?.restaurant.name ?? "", table: order.table, number: order.number, createdAt: order.createdAt, notes: order.notes, items: order.items })}
+                            aria-label={`Print kitchen ticket for table ${order.table}`}
+                            title="Print kitchen ticket"
+                            className="rounded-lg bg-white/70 p-1.5 text-zinc-600 hover:bg-white"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                          </button>
+                          <OrderActions status={order.status} manualAccept={manualAccept} busy={isSaving} onChange={(status, reason) => setStatus(order.id, status, reason)} />
+                        </div>
                       </article>
                     ))}
                   </div>

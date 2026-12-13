@@ -12,6 +12,19 @@ export async function GET() {
 
   // Empty until the cleaning SQL has been run
   const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+  const openRequests = (columns: string) =>
+    db
+      .from("table_requests")
+      .select(columns)
+      .eq("restaurant_id", context.restaurant.id)
+      .eq("status", "OPEN")
+      .gte("created_at", since)
+      .order("created_at")
+  const readRequests = async () => {
+    const withKind = await openRequests("id, created_at, kind, restaurant_tables(table_number)")
+    // Before the waiter-call SQL has been run there is no kind column, and every request is for cleaning
+    return withKind.error ? openRequests("id, created_at, restaurant_tables(table_number)") : withKind
+  }
   // The three reads do not depend on each other, so they run together
   const [tablesResult, settings, requests] = await Promise.all([
     db
@@ -21,13 +34,7 @@ export async function GET() {
       .eq("is_active", true)
       .eq("table_sessions.status", "OPEN"),
     db.from("restaurant_settings").select("order_acceptance_mode").eq("restaurant_id", context.restaurant.id).maybeSingle(),
-    db
-      .from("table_requests")
-      .select("id, created_at, restaurant_tables(table_number)")
-      .eq("restaurant_id", context.restaurant.id)
-      .eq("status", "OPEN")
-      .gte("created_at", since)
-      .order("created_at"),
+    readRequests(),
   ])
   const { data, error } = tablesResult
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
@@ -45,6 +52,7 @@ export async function GET() {
           id: o.id,
           number: o.day_number,
           status: o.status,
+          createdAt: o.created_at,
           total: Number(o.total_amount),
           subtotal: Number(o.subtotal),
           tax: Number(o.tax_amount),
@@ -62,7 +70,11 @@ export async function GET() {
   return NextResponse.json({
     data: tables,
     manualAccept: settings.data?.order_acceptance_mode === "MANUAL",
-    requests: ((requests.data ?? []) as Row[]).map((r) => ({ id: r.id, table: r.restaurant_tables?.table_number ?? "-" })),
+    requests: ((requests.data ?? []) as unknown as Row[]).map((r) => ({
+      id: r.id,
+      table: r.restaurant_tables?.table_number ?? "-",
+      kind: r.kind ?? "CLEAN",
+    })),
   })
 }
 

@@ -23,6 +23,14 @@ type Order = {
   items: { name: string; quantity: number }[]
 }
 type NewOrder = Order & { table: string }
+type Request = { id: string; table: string; kind: string }
+
+// What a guest asked for, as a line for the staff
+const REQUEST_TEXT: Record<string, string> = {
+  CLEAN: "asks for cleaning",
+  WAITER: "is calling a waiter",
+  BILL: "asks for the bill",
+}
 
 // Orders already closed in this browser tab, so a page reload does not show them again
 const SEEN_KEY = "seen-orders"
@@ -32,7 +40,7 @@ const readSeen = (): string[] => JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? 
 export function OrderAlerts({ role }: { role: string }) {
   const [orders, setOrders] = useState<NewOrder[]>([])
   const [isSaving, setIsSaving] = useState(false)
-  const [requests, setRequests] = useState<{ id: string; table: string }[]>([])
+  const [requests, setRequests] = useState<Request[]>([])
   // Closing the box only puts a cleaning request off for two minutes, until it is marked done
   const snoozed = useRef(new Map<string, number>())
   const [manualAccept, setManualAccept] = useState(false)
@@ -52,7 +60,7 @@ export function OrderAlerts({ role }: { role: string }) {
         if (!ok || !body) return
         const seen = readSeen()
         setManualAccept(body.manualAccept)
-        setRequests(((body.requests ?? []) as { id: string; table: string }[]).filter((r) => (snoozed.current.get(r.id) ?? 0) < Date.now()))
+        setRequests(((body.requests ?? []) as Request[]).filter((r) => (snoozed.current.get(r.id) ?? 0) < Date.now()))
         setOrders(
           (body.data as { number: string; orders: Order[] }[]).flatMap((t) =>
             t.orders.filter((o) => o.status === "NEW" && !seen.includes(o.id)).map((o) => ({ ...o, table: t.number }))
@@ -113,13 +121,15 @@ export function OrderAlerts({ role }: { role: string }) {
       <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-6 border-zinc-100">
         <DialogHeader>
           <DialogTitle className="text-sm font-bold text-zinc-900">
-            {orders.length === 0 ? "Table needs cleaning" : orders.length === 1 ? "New order" : `${orders.length} new orders`}
+            {orders.length === 0
+              ? requests.every((r) => r.kind === "CLEAN") ? "Table needs cleaning" : "Table needs attention"
+              : orders.length === 1 ? "New order" : `${orders.length} new orders`}
           </DialogTitle>
           <DialogDescription className="text-xs text-zinc-500">Sent from the table QR code.</DialogDescription>
         </DialogHeader>
         {requests.map((request) => (
           <div key={request.id} className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 p-3 text-xs text-zinc-900">
-            <span className="font-bold">Table {request.table} asks for cleaning</span>
+            <span className="font-bold">Table {request.table} {REQUEST_TEXT[request.kind] ?? "needs help"}</span>
             <button disabled={isSaving} onClick={() => cleaned(request.id)} className="rounded-lg bg-black px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50">
               Done
             </button>
