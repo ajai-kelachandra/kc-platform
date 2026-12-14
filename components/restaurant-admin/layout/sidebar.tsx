@@ -148,7 +148,10 @@ export function RestaurantSidebar() {
             </div>
           ))}
         </div>
-        <div className={`hidden pt-2 md:flex ${isWide ? "justify-end" : "justify-center"}`}>
+        <div className={`hidden items-center pt-2 md:flex ${isWide ? "justify-between pl-3" : "flex-col gap-1"}`}>
+          <span title="App version" className="text-[11px] text-zinc-400">
+            v{process.env.NEXT_PUBLIC_APP_VERSION}
+          </span>
           <button
             onClick={toggleWide}
             title={isWide ? "Collapse side bar" : "Expand side bar"}
