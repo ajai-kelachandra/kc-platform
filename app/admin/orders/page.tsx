@@ -2,7 +2,7 @@
 
 import { fetchTables } from "@/lib/tables-feed"
 import { showAlert, showConfirm } from "@/components/ui/app-dialogs"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { Armchair, BellRing, Plus, Printer, Receipt, Users } from "lucide-react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { useRestaurant, useSearch } from "@/components/restaurant-admin/layout/shell"
@@ -12,6 +12,7 @@ import { TableQr, printTableQrs } from "@/components/restaurant-admin/table-qr"
 import { DishAvailability } from "@/components/restaurant-admin/dish-availability"
 import { BillDialog } from "@/components/restaurant-admin/bill-dialog"
 import { printKot } from "@/lib/print-kot"
+import { usePolling } from "@/lib/use-polling"
 import { formatCurrency } from "@/lib/utils"
 import { isVoid } from "@/lib/order-status"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
@@ -145,12 +146,9 @@ export default function RestaurantOrdersPage() {
       .catch((err: Error) => setError(err.message || "Could not load tables"))
   }, [])
 
-  // Refresh regularly so session times and other staff's changes show up
-  useEffect(() => {
-    load()
-    const timer = setInterval(() => load(), 10000)
-    return () => clearInterval(timer)
-  }, [load])
+  // Refresh regularly so session times and other staff's changes show up. The order alerts keep watching
+  // for new orders in the background, so this only needs to run while the page is on screen.
+  usePolling(() => load(), 10000)
 
   // With wait false, a saved change returns as soon as the server says yes, and the tables refresh in the background
   const post = async (payload: Record<string, unknown>, wait = true) => {

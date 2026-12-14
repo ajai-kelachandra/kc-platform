@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useState } from "react"
+import { usePolling } from "@/lib/use-polling"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { IndianRupee, Receipt, ShoppingBag, UtensilsCrossed } from "lucide-react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
@@ -63,11 +64,8 @@ export default function RestaurantDashboardPage() {
       .catch((err: Error) => setError(err.message || "Could not load the figures"))
   }, [])
 
-  useEffect(() => {
-    load()
-    const timer = setInterval(load, 30000)
-    return () => clearInterval(timer)
-  }, [load])
+  // Figures only matter while someone is looking at them
+  usePolling(load, 30000)
 
   const days = PERIODS.find((p) => p.id === period)!.days
   // Only worked out once orders have arrived, so the server never reads the clock

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Maximize, Printer } from "lucide-react"
 import { printKot } from "@/lib/print-kot"
+import { usePolling } from "@/lib/use-polling"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { BUTTON, PANEL, SOFT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
@@ -56,11 +57,8 @@ export default function RestaurantKitchenPage() {
       .catch((err: Error) => setError(err.message || "Could not load orders"))
   }, [])
 
-  useEffect(() => {
-    load()
-    const timer = setInterval(load, 5000)
-    return () => clearInterval(timer)
-  }, [load])
+  // The kitchen sounds an alert for new orders, so it keeps the same pace in a background tab
+  usePolling(load, 5000, 5000)
 
   const move = async (id: string, status: string) => {
     setSavingId(id)

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowRight, BellRing, ClipboardList, Home, LayoutGrid, Minus, Plus, Receipt, Search, ShoppingCart, Sparkles } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
+import { usePolling } from "@/lib/use-polling"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DishChooser, SHEET, describeChoice, hasOptions, type Choice, type Dish } from "@/components/customer/dish-chooser"
@@ -106,12 +107,11 @@ export function OrderMenu({ token }: { token: string }) {
     } catch {}
   }, [restored, storageKey, cart, notes, isSending])
 
-  // Keeps order status up to date
-  useEffect(() => {
-    load()
-    const timer = setInterval(load, 15000)
-    return () => clearInterval(timer)
-  }, [load])
+  // Keeps order status up to date. Quick while something is going on, slow when the menu is just being read,
+  // and not at all while the phone's screen is off or another app is in front (it refreshes the moment you return).
+  const inProgress = menu?.orders.some((o) => !["SERVED", "COMPLETED", "REJECTED", "CANCELLED"].includes(o.status))
+  const waiting = !!menu && (!menu.open || !!inProgress || !!menu.cleaning || !!menu.requests?.length)
+  usePolling(load, waiting ? 15000 : 45000)
 
   // A dish in the basket that the restaurant has since sold out is taken out, and the guest is told
   useEffect(() => {

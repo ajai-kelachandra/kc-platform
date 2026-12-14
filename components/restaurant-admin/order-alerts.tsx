@@ -5,6 +5,7 @@ import { formatCurrency } from "@/lib/utils"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { chime } from "@/lib/chime"
 import { fetchTables, forgetTables } from "@/lib/tables-feed"
+import { usePolling } from "@/lib/use-polling"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
 import {
   Dialog,
@@ -70,11 +71,8 @@ export function OrderAlerts({ role }: { role: string }) {
       .catch(() => {}) // The next check will try again
   }, [])
 
-  useEffect(() => {
-    load()
-    const timer = setInterval(load, 10000)
-    return () => clearInterval(timer)
-  }, [load])
+  // Keeps the same pace in a background tab, so a new order still sounds while staff use another window
+  usePolling(load, 10000, 10000)
 
   const dismiss = (ids: string[]) => {
     sessionStorage.setItem(SEEN_KEY, JSON.stringify([...readSeen(), ...ids]))
