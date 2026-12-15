@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { Bell, ChevronDown, Search } from "lucide-react"
 import { RestaurantSidebar } from "@/components/restaurant-admin/layout/sidebar"
 import { OrderAlerts } from "@/components/restaurant-admin/order-alerts"
+import { SoldOutStrip } from "@/components/restaurant-admin/sold-out-strip"
 import { SoundButton } from "@/components/restaurant-admin/sound-button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -29,6 +30,9 @@ const SEARCH_HINTS: Record<string, string> = {
   "/admin/menu": "Search dishes",
   "/admin/tables": "Search by table number",
 }
+
+// Screens where staff take or prepare orders, so they need to know what is off the menu
+const SOLD_OUT_PAGES = ["/admin/orders", "/admin/kitchen", "/admin/tables"]
 
 // A locked restaurant can still see its plan and its own profile, so the owner can renew
 const OPEN_WHEN_LOCKED = ["/admin/subscription", "/admin/profile"]
@@ -159,6 +163,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                   <Link href="/admin/subscription" className="font-semibold underline">View plan</Link>
                 </p>
               )}
+              {!showLock && restaurant && SOLD_OUT_PAGES.includes(pathname) && <SoldOutStrip />}
               {!showLock && !LIVE_PAGES.includes(pathname) && (
                 <p className="mb-2 rounded-xl bg-amber-100/70 px-3 py-2 text-xs text-amber-900">
                   Sample data: this screen is not connected to your restaurant yet.

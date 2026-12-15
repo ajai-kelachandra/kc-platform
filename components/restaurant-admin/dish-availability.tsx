@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react"
 import { Ban } from "lucide-react"
+import { AVAILABILITY_EVENT } from "@/components/restaurant-admin/sold-out-strip"
 import { SOFT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -50,6 +51,7 @@ export function DishAvailability() {
     }).catch(() => null)
     if (res?.ok) {
       setDishes((current) => current.map((d) => (d.id === dish.id ? { ...d, is_available: available } : d)))
+      window.dispatchEvent(new Event(AVAILABILITY_EVENT))
     } else {
       const body = await res?.json().catch(() => null)
       showAlert(body?.error || "No connection. Please try again.", "Not saved")
