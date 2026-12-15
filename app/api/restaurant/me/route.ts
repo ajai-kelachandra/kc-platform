@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { requireRestaurant } from "@/lib/auth/restaurant"
+import { requireRestaurant, loadAllowedPages } from "@/lib/auth/restaurant"
 import type { SubscriptionAccess } from "@/lib/subscriptions"
 
 export async function GET() {
@@ -10,5 +10,6 @@ export async function GET() {
   const access = await db.rpc("restaurant_subscription_access", { p_restaurant: context.restaurant.id })
   const subscription = (access.error ? null : access.data) as SubscriptionAccess | null
 
-  return NextResponse.json({ data: { ...context, subscription } })
+  const pages = await loadAllowedPages(db, context.restaurant.id, context.role)
+  return NextResponse.json({ data: { ...context, subscription, pages } })
 }

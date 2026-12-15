@@ -77,7 +77,7 @@ export default function RestaurantStaffPage() {
     setIsSaving(false)
     if (!res?.ok) return showAlert(body?.error || "The person could not be added.", "Not saved")
 
-    const address = `${window.location.origin}/admin/login`
+    const address = `${window.location.origin}/admin/staff-login`
     setInviting(false)
     setEmail("")
     setPassword("")

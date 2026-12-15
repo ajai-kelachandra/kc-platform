@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { createClient } from "@/lib/supabase/client"
 import { useScrollbarOnScroll } from "@/lib/use-scrollbar-on-scroll"
 import type { RestaurantContext } from "@/lib/auth/restaurant"
+import { homeHref } from "@/lib/auth/pages"
 
 const Context = createContext<RestaurantContext | null>(null)
 const SearchContext = createContext("")
@@ -37,7 +38,7 @@ const shortDate = (value: string | null) =>
 export function RestaurantAdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const isLogin = pathname === "/admin/login"
+  const isLogin = pathname === "/admin/login" || pathname === "/admin/staff-login"
   const [restaurant, setRestaurant] = useState<RestaurantContext | null>(null)
   // The search belongs to the page it was typed on
   const [query, setQuery] = useState({ path: "", text: "" })
@@ -82,7 +83,8 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
 
   const signOut = async () => {
     await createClient().auth.signOut()
-    router.push("/admin/login")
+    // Staff go back to their own login page
+    router.push(restaurant?.role === "OWNER" || restaurant?.role === "ADMIN" ? "/admin/login" : "/admin/staff-login")
     router.refresh()
   }
 
@@ -91,7 +93,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
       <SearchContext.Provider value={search}>
         <div className="restaurant-admin flex h-screen flex-col overflow-hidden bg-[#ECE9E7]">
           <header className="flex shrink-0 items-center gap-3 px-3 py-3 md:px-4">
-            <Link href={isKitchen ? "/admin/kitchen" : "/admin/orders"} className="flex w-40 shrink-0 items-center gap-2 text-base font-semibold text-zinc-900 md:w-52">
+            <Link href={restaurant?.pages ? homeHref(restaurant.pages) : "/admin/orders"} className="flex w-40 shrink-0 items-center gap-2 text-base font-semibold text-zinc-900 md:w-52">
               {/* <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black text-[11px] text-white">
                 {name.slice(0, 2).toUpperCase()}
               </span> */}
@@ -128,7 +130,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
                     <p className="px-2 py-1.5 text-[11px] text-zinc-500">{email}</p>
-                    {!isKitchen && (
+                    {restaurant?.pages?.includes("profile") && (
                       <DropdownMenuItem asChild className="cursor-pointer rounded-lg text-xs">
                         <Link href="/admin/profile">Profile</Link>
                       </DropdownMenuItem>
@@ -140,7 +142,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                 </DropdownMenu>
               )}
               {restaurant && <SoundButton />}
-              {restaurant && !isKitchen && (
+              {restaurant && restaurant.pages?.includes("orders") && (
               <Link href="/admin/orders" title="Orders" aria-label="Orders" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white">
                 <Bell className="h-4 w-4" strokeWidth={1.75} />
               </Link>

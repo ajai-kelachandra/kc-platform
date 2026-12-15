@@ -65,7 +65,9 @@ const STORAGE_KEY = "admin-sidebar-open"
 
 export function RestaurantSidebar() {
   const pathname = usePathname()
-  const role = useRestaurant()?.role
+  const restaurant = useRestaurant()
+  const role = restaurant?.role
+  const pages = restaurant?.pages
   const [isWide, setIsWide] = useState(true)
 
   useEffect(() => {
@@ -77,16 +79,13 @@ export function RestaurantSidebar() {
     setIsWide(!isWide)
   }
 
-  // No links until the role is known, so kitchen staff never see the others
+  // No links until the role is known. Each role only sees the pages the owner switched on for it.
   const groups = !role
     ? []
-    : role === "KITCHEN"
-      ? [{ title: "Service", items: GROUPS[0].items.filter((item) => item.href === "/admin/kitchen") }]
-      : GROUPS.map((group) => ({
-          ...group,
-          // Only the people who handle money see payments
-          items: group.items.filter((item) => item.href !== "/admin/payments" || ["OWNER", "ADMIN", "MANAGER", "CASHIER"].includes(role)),
-        }))
+    : GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => (pages ?? []).some((id) => item.href === `/admin/${id}`)),
+      })).filter((group) => group.items.length)
 
   // Names show beside the icons when open. Small screens keep a row of icons.
   const shape = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isWide ? "md:w-full md:justify-start md:gap-3 md:px-3" : ""}`

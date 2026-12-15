@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Lock, Mail, KeyRound, ArrowRight, ArrowLeft, AlertCircle, CheckCircle2, Loader2 } from "lucide-react"
+import { Lock, Mail, KeyRound, ArrowRight, ArrowLeft, AlertCircle, CheckCircle2, Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 export default function SuperAdminLoginPage() {
@@ -12,6 +12,7 @@ export default function SuperAdminLoginPage() {
   const [step, setStep] = useState<"credentials" | "mfa">("credentials")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [mfaCode, setMfaCode] = useState("")
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -138,162 +139,135 @@ export default function SuperAdminLoginPage() {
     }
   }
 
+  const inputClass =
+    "h-11 w-full rounded-xl border border-zinc-200 bg-white pl-10 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-zinc-900/10"
+  const labelClass = "text-xs font-medium text-zinc-700"
+  const buttonClass =
+    "flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-60"
+  const errorBox = error && (
+    <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+      <div className="leading-snug">{error}</div>
+    </div>
+  )
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center p-4 bg-[#f1f3f7]">
-      <div className="w-full max-w-sm space-y-4">
-        {/* Header Branding */}
-        <div className="flex flex-col items-center space-y-2 text-center">
-          <div className="flex flex-col items-center">
-            <h1>
-              <img src="/kc-and-co-logo.png" alt="KC and CO" width={800} height={204} className="h-auto w-36" />
-            </h1>
-            <p className="text-[11px] font-medium text-zinc-400 mt-2">
-              Multi-Tenant SaaS Administration
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 pt-0.5">
-            <span className="rounded-full bg-white border border-zinc-200/80 px-2 py-0.5 text-[9px] font-bold text-zinc-600">
-              Supabase Connected
-            </span>
-            <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[9px] font-bold text-[#15803D]">
-              Auth Active
-            </span>
-          </div>
+    <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      {/* Brand panel, large screens only */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-zinc-950 p-12 text-white lg:flex">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/5" />
+        <div className="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-white/[0.04]" />
+        <div className="relative flex items-center gap-2 text-sm font-medium text-white/80">
+          <ShieldCheck className="h-5 w-5" /> Platform administration
         </div>
+        <div className="relative max-w-md space-y-4">
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight">Every restaurant, one control room.</h1>
+          <p className="text-sm leading-relaxed text-white/60">
+            Approve restaurants, manage subscriptions and answer support requests from one place.
+          </p>
+        </div>
+        <p className="relative text-xs text-white/40">KC and CO. Authorised administrators only.</p>
+      </aside>
 
-        {/* Card */}
-        <div className="rounded-3xl bg-white p-6 shadow-[0_4px_25px_-4px_rgba(0,0,0,0.03)] border border-zinc-100/80 space-y-4">
+      {/* Form */}
+      <main className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-sm space-y-8">
+          <img src="/kc-and-co-logo.png" alt="KC and CO" width={800} height={204} className="h-auto w-32" />
+
           {step === "credentials" ? (
-            <form onSubmit={handleCredentialsSubmit} className="space-y-3.5">
-              <div className="space-y-0.5">
-                <h2 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">Administrator Login</h2>
-                <p className="text-[11px] text-zinc-400">Sign in with your registered Supabase Admin credentials</p>
-              </div>
-
-              {error && (
-                <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-800">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-                  <div className="leading-snug">{error}</div>
-                </div>
-              )}
-
+            <form onSubmit={handleCredentialsSubmit} className="space-y-5">
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Official Email</label>
+                <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">Welcome back</h2>
+                <p className="text-sm text-zinc-500">Sign in to the super admin portal.</p>
+              </div>
+
+              {errorBox}
+
+              <div className="space-y-1.5">
+                <label htmlFor="email" className={labelClass}>Email</label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
-                  <input
-                    type="email"
-                    placeholder="name@company.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-8 pl-8 pr-3 rounded-xl border border-zinc-200/80 bg-zinc-50/50 text-xs text-zinc-800 focus:outline-none focus:ring-2 focus:ring-[#18181B]/30"
-                    required
-                  />
+                  <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-zinc-400" />
+                  <input id="email" type="email" autoComplete="email" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Password</label>
+              <div className="space-y-1.5">
+                <label htmlFor="password" className={labelClass}>Password</label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
-                  <input
-                    type="password"
-                    placeholder="Enter password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full h-8 pl-8 pr-3 rounded-xl border border-zinc-200/80 bg-zinc-50/50 text-xs text-zinc-800 focus:outline-none focus:ring-2 focus:ring-[#18181B]/30"
-                    required
-                  />
+                  <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-zinc-400" />
+                  <input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClass} pr-11`} required />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-900"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
 
-              <div className="pt-1">
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full h-8 rounded-xl bg-[#18181B] text-white text-xs font-semibold hover:bg-[#3F3F46] shadow-md shadow-[#18181B]/25 flex items-center justify-center gap-1.5 transition-all disabled:opacity-60"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Authenticating...
-                    </>
-                  ) : (
-                    <>
-                      Sign In with Supabase <ArrowRight className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </button>
-              </div>
+              <button type="submit" disabled={isLoading} className={buttonClass}>
+                {isLoading ? (
+                  <><Loader2 className="h-4 w-4 animate-spin" /> Signing in...</>
+                ) : (
+                  <>Sign in <ArrowRight className="h-4 w-4" /></>
+                )}
+              </button>
             </form>
           ) : (
-            <form onSubmit={handleMfaSubmit} className="space-y-3.5">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStep("credentials")}
-                  className="p-1 -ml-1 text-zinc-400 hover:text-zinc-900 rounded-md"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-                <div>
-                  <h2 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">Two-Factor Authentication</h2>
-                  <p className="text-[10px] text-zinc-400">Enter the 6-digit TOTP code</p>
-                </div>
-              </div>
-
-              {error && (
-                <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-800">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-                  <div className="leading-snug">{error}</div>
-                </div>
-              )}
-
-              <div className="rounded-xl bg-zinc-50 p-2 border border-zinc-100 text-[10px] text-zinc-600 flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Verified: <strong>{email}</strong></span>
-              </div>
-
+            <form onSubmit={handleMfaSubmit} className="space-y-5">
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">6-Digit Authenticator Token</label>
+                <button type="button" onClick={() => setStep("credentials")} className="-ml-1 mb-2 flex items-center gap-1 rounded-md p-1 text-xs text-zinc-500 hover:text-zinc-900">
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
+                </button>
+                <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">Two-step verification</h2>
+                <p className="text-sm text-zinc-500">Enter the 6-digit code from your authenticator app.</p>
+              </div>
+
+              {errorBox}
+
+              <p className="flex items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span className="truncate">Signed in as <strong>{email}</strong></span>
+              </p>
+
+              <div className="space-y-1.5">
+                <label htmlFor="code" className={labelClass}>Authenticator code</label>
                 <div className="relative">
-                  <KeyRound className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                  <KeyRound className="absolute left-3.5 top-3.5 h-4 w-4 text-zinc-400" />
                   <input
+                    id="code"
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
                     maxLength={6}
                     placeholder="123456"
                     value={mfaCode}
                     onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
-                    className="w-full h-8 pl-8 pr-3 text-center tracking-widest text-sm font-mono rounded-xl border border-zinc-200/80 bg-zinc-50/50 text-zinc-800 focus:outline-none focus:ring-2 focus:ring-[#18181B]/30"
+                    className={`${inputClass} text-center font-mono tracking-[0.4em]`}
                     autoFocus
                     required
                   />
                 </div>
               </div>
 
-              <div className="pt-1">
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full h-8 rounded-xl bg-[#18181B] text-white text-xs font-semibold hover:bg-[#3F3F46] shadow-md shadow-[#18181B]/25 flex items-center justify-center gap-1.5 transition-all disabled:opacity-60"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Authorizing...
-                    </>
-                  ) : (
-                    "Verify & Access Super Admin"
-                  )}
-                </button>
-              </div>
+              <button type="submit" disabled={isLoading} className={buttonClass}>
+                {isLoading ? (
+                  <><Loader2 className="h-4 w-4 animate-spin" /> Verifying...</>
+                ) : (
+                  "Verify and continue"
+                )}
+              </button>
             </form>
           )}
-        </div>
 
-        {/* Security Notice */}
-        <p className="text-center text-[10px] text-zinc-400 leading-normal">
-          Restricted platform for authorized Super Administrators. Authenticated directly via Supabase Auth & PostgreSQL.
-        </p>
-      </div>
+          <p className="text-xs leading-relaxed text-zinc-400">
+            Restricted to authorised platform administrators. Sign-in attempts are checked against the admin list.
+          </p>
+        </div>
+      </main>
     </div>
   )
 }

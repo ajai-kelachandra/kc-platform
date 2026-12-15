@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { BUTTON, FIELD, PANEL, PanelTitle } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
+import { PageAccess } from "@/components/restaurant-admin/page-access"
 import { OfferForm } from "@/components/restaurant-admin/offer-form"
 
 type Settings = { acceptingOrders: boolean; manualAccept: boolean; taxPercentage: string; serviceChargePercentage: string
@@ -119,6 +120,8 @@ export default function RestaurantSettingsPage() {
           </button>
         </form>
       )}
+
+      <PageAccess />
 
       <OfferForm />
     </div>

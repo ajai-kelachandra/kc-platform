@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import type { SubscriptionAccess } from "@/lib/subscriptions"
+import { effectivePages } from "@/lib/auth/pages"
 
 export const MENU_MANAGERS = ["OWNER", "ADMIN", "MANAGER"]
 
@@ -11,6 +12,7 @@ export type RestaurantContext = {
   role: string
   restaurant: { id: string; name: string; address: string }
   /** Only filled in by /api/restaurant/me */
+  pages?: string[]
   subscription?: SubscriptionAccess | null
 }
 
@@ -41,6 +43,18 @@ export async function resolveRestaurant(
 
   const r = usable.restaurants
   return { role: usable.role, restaurant: { id: r.id, name: r.name, address: r.business_address } }
+}
+
+/** The pages this role may open in this restaurant. Falls back to the defaults if nothing is saved. */
+export async function loadAllowedPages(db: SupabaseClient, restaurantId: string, role: string): Promise<string[]> {
+  if (role === "OWNER") return effectivePages(role)
+  const { data } = await db
+    .from("restaurant_role_pages")
+    .select("pages")
+    .eq("restaurant_id", restaurantId)
+    .eq("role", role)
+    .maybeSingle()
+  return effectivePages(role, (data as { pages: string[] } | null)?.pages)
 }
 
 export async function requireRestaurant(allowedRoles?: string[]) {

@@ -6,7 +6,7 @@ import { usePolling } from "@/lib/use-polling"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { IndianRupee, Receipt, ShoppingBag, UtensilsCrossed } from "lucide-react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
-import { PANEL, SOFT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
+import { PANEL, SOFT, PanelTitle, Skeleton, Stats } from "@/components/restaurant-admin/ui"
 import { formatCurrency } from "@/lib/utils"
 
 type Order = {
@@ -95,7 +95,14 @@ export default function RestaurantDashboardPage() {
     chip: STATUS_CHIP[group.statuses[0]],
     count: (orders ?? []).filter((o) => group.statuses.includes(o.status)).length,
   }))
+  // Orders stay null until the first response arrives (or fails)
+  const loading = orders === null && !error
   const empty = <p className="py-10 text-center text-xs text-zinc-500">No orders in this period yet.</p>
+  const rows = (count: number, height: string) => (
+    <div className="space-y-3" role="status" aria-label="Loading">
+      {Array.from({ length: count }, (_, i) => <Skeleton key={i} className={`w-full ${height}`} />)}
+    </div>
+  )
 
   return (
     <div className="space-y-5">
@@ -115,10 +122,10 @@ export default function RestaurantDashboardPage() {
 
       <Stats
         items={[
-          { label: "Sales", value: formatCurrency(sales), icon: IndianRupee },
-          { label: "Orders", value: inPeriod.length, icon: ShoppingBag },
-          { label: "Average order", value: formatCurrency(inPeriod.length ? sales / inPeriod.length : 0), icon: Receipt },
-          { label: "Dishes sold", value: dishesSold, icon: UtensilsCrossed },
+          { label: "Sales", value: loading ? <Skeleton className="h-7 w-20" /> : formatCurrency(sales), icon: IndianRupee },
+          { label: "Orders", value: loading ? <Skeleton className="h-7 w-12" /> : inPeriod.length, icon: ShoppingBag },
+          { label: "Average order", value: loading ? <Skeleton className="h-7 w-16" /> : formatCurrency(inPeriod.length ? sales / inPeriod.length : 0), icon: Receipt },
+          { label: "Dishes sold", value: loading ? <Skeleton className="h-7 w-12" /> : dishesSold, icon: UtensilsCrossed },
         ]}
       />
 
@@ -126,7 +133,9 @@ export default function RestaurantDashboardPage() {
         <div className="min-w-0 space-y-5">
         <section className={PANEL}>
           <PanelTitle title="Sales" hint={days === 1 ? "Value of orders by hour" : "Value of orders by day"} />
-          {inPeriod.length === 0 ? (
+          {loading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : inPeriod.length === 0 ? (
             empty
           ) : (
             <div className="h-64">
@@ -149,7 +158,9 @@ export default function RestaurantDashboardPage() {
 
         <section className={PANEL}>
           <PanelTitle title="Recent orders" hint="Latest first" />
-          {inPeriod.length === 0 ? (
+          {loading ? (
+            rows(5, "h-9")
+          ) : inPeriod.length === 0 ? (
             empty
           ) : (
             <div className="overflow-x-auto">
@@ -187,7 +198,9 @@ export default function RestaurantDashboardPage() {
         <div className="space-y-5">
         <section className={PANEL}>
           <PanelTitle title="Top dishes" hint="By number sold" />
-          {topDishes.length === 0 ? (
+          {loading ? (
+            rows(4, "h-10")
+          ) : topDishes.length === 0 ? (
             empty
           ) : (
             <ol className="space-y-3">
@@ -215,7 +228,11 @@ export default function RestaurantDashboardPage() {
             {openOrders.map((group) => (
               <li key={group.label} className="flex items-center justify-between py-2 text-xs text-zinc-900">
                 {group.label}
-                <span className={`min-w-8 rounded-md px-2 py-1 text-center text-[11px] tabular-nums ${group.chip}`}>{group.count}</span>
+                {loading ? (
+                  <Skeleton className="h-6 w-8" />
+                ) : (
+                  <span className={`min-w-8 rounded-md px-2 py-1 text-center text-[11px] tabular-nums ${group.chip}`}>{group.count}</span>
+                )}
               </li>
             ))}
           </ul>

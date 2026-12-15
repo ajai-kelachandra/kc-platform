@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
-import { resolveRestaurant } from "@/lib/auth/restaurant"
+import { resolveRestaurant, loadAllowedPages } from "@/lib/auth/restaurant"
+import { homeHref, pageForPath } from "@/lib/auth/pages"
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -16,7 +17,7 @@ export async function proxy(request: NextRequest) {
   const isSuperAdminPage =
     pathname.startsWith("/super-admin") && pathname !== "/super-admin/login"
   const isRestaurantPage =
-    (pathname === "/admin" || pathname.startsWith("/admin/")) && pathname !== "/admin/login"
+    (pathname === "/admin" || pathname.startsWith("/admin/")) && pathname !== "/admin/login" && pathname !== "/admin/staff-login"
   const isProtectedPage = isSuperAdminPage || isRestaurantPage
 
   const redirectToLogin = () => {
@@ -57,13 +58,13 @@ export async function proxy(request: NextRequest) {
   // /api/platform routes do their own check with requireSuperAdmin().
   if (isProtectedPage) {
     let allowed = false
-    let isKitchenUser = false
+    let pages: string[] | null = null
 
     if (user && isRestaurantPage) {
       // Restaurant pages need an active membership of an approved, active restaurant
       const found = await resolveRestaurant(supabase, user.id)
       allowed = !("error" in found)
-      isKitchenUser = "role" in found && found.role === "KITCHEN"
+      if (!("error" in found)) pages = await loadAllowedPages(supabase, found.restaurant.id, found.role)
     } else if (user) {
       const { data: adminRecord } = await supabase
         .from("platform_admins")
@@ -82,9 +83,11 @@ export async function proxy(request: NextRequest) {
       return redirect
     }
 
-    // Kitchen staff only ever see the kitchen screen
-    if (isKitchenUser && pathname !== "/admin/kitchen") {
-      const redirect = NextResponse.redirect(new URL("/admin/kitchen", request.url))
+    // Each role only opens the pages the owner has switched on for it
+    const page = pageForPath(pathname)
+    const blocked = page ? !pages?.includes(page.id) : pathname === "/admin" && pages && !pages.includes("orders")
+    if (pages && blocked) {
+      const redirect = NextResponse.redirect(new URL(homeHref(pages), request.url))
       supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
       return redirect
     }
