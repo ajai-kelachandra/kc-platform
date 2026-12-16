@@ -6,6 +6,8 @@ import { showAlert } from "@/components/ui/app-dialogs"
 import { chime } from "@/lib/chime"
 import { fetchTables, forgetTables } from "@/lib/tables-feed"
 import { usePolling } from "@/lib/use-polling"
+import { useLive } from "@/lib/use-live"
+import { useRestaurant } from "@/components/restaurant-admin/layout/shell"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
 import {
   Dialog,
@@ -72,7 +74,9 @@ export function OrderAlerts({ role }: { role: string }) {
   }, [])
 
   // Keeps the same pace in a background tab, so a new order still sounds while staff use another window
-  usePolling(load, 10000, 10000)
+  const restaurantId = useRestaurant()?.restaurant.id
+  const live = useLive(restaurantId ? `restaurant:${restaurantId}` : null, load)
+  usePolling(load, live ? 30000 : 10000, live ? 30000 : 10000)
 
   const dismiss = (ids: string[]) => {
     sessionStorage.setItem(SEEN_KEY, JSON.stringify([...readSeen(), ...ids]))

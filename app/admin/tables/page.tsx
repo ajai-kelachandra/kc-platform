@@ -2,6 +2,7 @@
 
 import { fetchTables } from "@/lib/tables-feed"
 import { usePolling } from "@/lib/use-polling"
+import { useLive } from "@/lib/use-live"
 import { useCallback, useEffect, useState } from "react"
 import { Armchair, Download, Plus, Printer, QrCode, RefreshCw, Trash2, Users, UserCheck } from "lucide-react"
 import QRCode from "qrcode"
@@ -58,7 +59,8 @@ export default function RestaurantTablesPage() {
   }, [])
 
   // Only while the page is on screen; the order alerts keep watching in the background
-  usePolling(() => load(), 15000)
+  const live = useLive(restaurant ? `restaurant:${restaurant.restaurant.id}` : null, () => load())
+  usePolling(() => load(), live ? 30000 : 15000)
 
   const send = async (payload: Record<string, unknown>) => {
     setIsSaving(true)

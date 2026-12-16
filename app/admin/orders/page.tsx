@@ -13,6 +13,7 @@ import { DishAvailability } from "@/components/restaurant-admin/dish-availabilit
 import { BillDialog } from "@/components/restaurant-admin/bill-dialog"
 import { printKot } from "@/lib/print-kot"
 import { usePolling } from "@/lib/use-polling"
+import { useLive } from "@/lib/use-live"
 import { formatCurrency } from "@/lib/utils"
 import { isVoid } from "@/lib/order-status"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
@@ -148,7 +149,8 @@ export default function RestaurantOrdersPage() {
 
   // Refresh regularly so session times and other staff's changes show up. The order alerts keep watching
   // for new orders in the background, so this only needs to run while the page is on screen.
-  usePolling(() => load(), 10000)
+  const live = useLive(restaurant ? `restaurant:${restaurant.restaurant.id}` : null, () => load())
+  usePolling(() => load(), live ? 30000 : 10000)
 
   // With wait false, a saved change returns as soon as the server says yes, and the tables refresh in the background
   const post = async (payload: Record<string, unknown>, wait = true) => {
