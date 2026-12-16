@@ -1,6 +1,7 @@
 "use client"
 
 import { showAlert } from "@/components/ui/app-dialogs"
+import { createClient } from "@/lib/supabase/client"
 import { useCallback, useEffect, useState } from "react"
 
 async function readJson(res: Response) {
@@ -9,15 +10,42 @@ async function readJson(res: Response) {
   return body
 }
 
-/** Loads one Super Admin resource. `initial` is shown until the data arrives. */
-export function usePlatformData<T>(resource: string, initial: T) {
-  const [data, setData] = useState<T>(initial)
-  const [loading, setLoading] = useState(true)
+// The last answer for each resource, kept in this tab's memory so a screen opened again shows it at once
+const cache = new Map<string, unknown>()
+
+// Forgotten on sign-out or when someone else signs in, so one admin never sees another's copy
+if (typeof window !== "undefined") {
+  let owner: string | undefined
+  createClient().auth.onAuthStateChange((_event, session) => {
+    const user = session?.user.id
+    if (user !== owner) cache.clear()
+    owner = user
+  })
+}
+
+/**
+ * Loads one Super Admin resource. The last answer, or else `initial`, is shown while it is fetched again.
+ * A null resource loads nothing, for a screen that was already given the data.
+ */
+export function usePlatformData<T>(resource: string | null, initial: T) {
+  const [data, setData] = useState<T>(() => (resource && cache.has(resource) ? (cache.get(resource) as T) : initial))
+  const [loading, setLoading] = useState(() => !!resource && !cache.has(resource))
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
+    if (!resource) return
     try {
-      const body = await readJson(await fetch(`/api/platform/data/${resource}`, { cache: "no-store" }))
+      const res = await fetch(`/api/platform/data/${resource}`, { cache: "no-store" })
+      // Access was lost, so the saved copy must not be shown again
+      if (res.status === 401 || res.status === 403) cache.delete(resource)
+      const body = await readJson(res)
+      cache.set(resource, body.data)
+      // The overview holds other screens' lists too, so they open with data already there
+      if (resource === "overview") {
+        for (const [name, part] of Object.entries(body.data as Record<string, { data: unknown }>)) {
+          if (part.data) cache.set(name, part.data)
+        }
+      }
       setData(body.data as T)
       setError(null)
     } catch (err) {

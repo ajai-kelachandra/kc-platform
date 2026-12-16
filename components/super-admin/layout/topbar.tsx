@@ -20,9 +20,11 @@ import { PlatformNotification } from "@/types/platform"
 interface TopbarProps {
   title: string
   breadcrumb?: { label: string; href?: string }[]
+  // Passed by a screen that has already loaded them, so they are not fetched again
+  notifications?: PlatformNotification[]
 }
 
-export function Topbar({ title, breadcrumb }: TopbarProps) {
+export function Topbar({ title, breadcrumb, notifications: given }: TopbarProps) {
   const router = useRouter()
   const supabase = createClient()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -30,13 +32,15 @@ export function Topbar({ title, breadcrumb }: TopbarProps) {
   const [userEmail, setUserEmail] = useState<string>("")
   const [currentDate, setCurrentDate] = useState<string>("")
 
-  const { data: notifications } = usePlatformData<PlatformNotification[]>("notifications", [])
+  const loaded = usePlatformData<PlatformNotification[]>(given ? null : "notifications", [])
+  const notifications = given ?? loaded.data
   const unread = notifications.filter((n) => !n.is_read)
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user?.email) {
-        setUserEmail(data.user.email)
+    // The email is only shown here, so the saved session is enough and no request is needed
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user.email) {
+        setUserEmail(data.session.user.email)
       }
     })
     setCurrentDate(

@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react"
 import { usePlatformData } from "@/lib/platform-client"
 import { DataStatus } from "@/components/super-admin/data-status"
 import { monthlyActivity, monthlyRecurringRevenue, planDistribution } from "@/lib/platform-stats"
-import { Restaurant, Subscription, SupportTicket } from "@/types/platform"
+import { PlatformNotification, Restaurant, Subscription, SupportTicket } from "@/types/platform"
 import { Topbar } from "@/components/super-admin/layout/topbar"
 import { HabitsChart } from "@/components/super-admin/dashboard/habits-chart"
 import { formatCurrency } from "@/lib/utils"
@@ -23,17 +23,25 @@ function Heading({ title, hint }: { title: string; hint: string }) {
   )
 }
 
-export default function SuperAdminDashboard() {
-  const restaurants = usePlatformData<Restaurant[]>("restaurants", [])
-  const subscriptions = usePlatformData<Subscription[]>("subscriptions", [])
-  // Not every platform role may read tickets, so a failure here does not block the page
-  const tickets = usePlatformData<SupportTicket[]>("tickets", [])
-  const loading = restaurants.loading || subscriptions.loading
-  const error = restaurants.error || subscriptions.error
-  const ready = !loading && !error
+type Part<T> = { data: T | null; error: string | null }
+type Overview = {
+  restaurants: Part<Restaurant[]>
+  subscriptions: Part<Subscription[]>
+  tickets: Part<SupportTicket[]>
+  notifications: Part<PlatformNotification[]>
+}
 
-  const list = restaurants.data
-  const subs = subscriptions.data
+export default function SuperAdminDashboard() {
+  const overview = usePlatformData<Overview | null>("overview", null)
+  const loading = overview.loading
+  const error = overview.error || overview.data?.restaurants.error || overview.data?.subscriptions.error || null
+  const ready = !loading && !error
+  // Not every platform role may read tickets, so a failure here does not block the page
+  const ticketError = overview.data?.tickets.error
+
+  const list = overview.data?.restaurants.data ?? []
+  const subs = overview.data?.subscriptions.data ?? []
+  const tickets = overview.data?.tickets.data ?? []
   const pending = list.filter((r) => r.registration_status === "PENDING")
   const suspended = list.filter((r) => r.operational_status === "SUSPENDED").length
   const active = list.filter((r) => r.operational_status === "ACTIVE" && r.registration_status === "APPROVED").length
@@ -57,7 +65,7 @@ export default function SuperAdminDashboard() {
           detail: `Registered ${shortDate(r.created_at)}`,
           href: `/super-admin/restaurants/${r.id}`,
         })),
-        ...tickets.data
+        ...tickets
           .filter((t) => t.status === "OPEN" || t.status === "IN_PROGRESS")
           .map((t) => ({
             id: t.id,
@@ -91,7 +99,7 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="space-y-4 pb-6">
-      <Topbar title="Platform Overview" />
+      <Topbar title="Platform Overview" notifications={overview.data?.notifications.data ?? []} />
       <DataStatus loading={loading} error={error} />
 
       <dl className={`${PANEL} grid grid-cols-2 gap-y-5 lg:grid-cols-4 lg:divide-x lg:divide-zinc-200`}>
@@ -109,9 +117,9 @@ export default function SuperAdminDashboard() {
         <div className="min-w-0 space-y-4">
           <section className={PANEL}>
             <Heading title="Needs your attention" hint="Approvals, open support requests and trials ending within a week" />
-            {tickets.error && <p className="mb-2 text-[11px] text-red-600">Support requests could not be loaded.</p>}
+            {ticketError && <p className="mb-2 text-[11px] text-red-600">Support requests could not be loaded.</p>}
             {attention.length === 0 ? (
-              <p className="py-6 text-center text-xs text-zinc-500">{ready && !tickets.loading ? "Nothing is waiting for you." : "Loading..."}</p>
+              <p className="py-6 text-center text-xs text-zinc-500">{ready ? "Nothing is waiting for you." : "Loading..."}</p>
             ) : (
               <ul className="max-h-80 divide-y divide-zinc-100 overflow-y-auto">
                 {attention.map((item) => (

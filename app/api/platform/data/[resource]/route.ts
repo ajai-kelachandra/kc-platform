@@ -169,6 +169,24 @@ const RESOURCES: Record<string, { permission?: string; load: (db: Db, user: { us
   "audit-logs": { permission: "platform.audit.view", load: auditLogs },
   notifications: { load: notifications },
   settings: { permission: "platform.settings.manage", load: settings },
+  overview: { load: overview },
+}
+
+type Part = { data: unknown; error: string | null }
+type User = { userId: string; email: string }
+
+const settle = (load: Promise<unknown>): Promise<Part> =>
+  load.then(
+    (data) => ({ data, error: null }),
+    (err: unknown) => ({ data: null, error: err instanceof Error ? err.message : "Could not load data" })
+  )
+
+// Everything the dashboard shows, in one request. Each part keeps its own permission and its own error.
+const OVERVIEW = ["restaurants", "subscriptions", "tickets", "notifications"]
+
+async function overview(db: Db, user: User) {
+  const parts = await Promise.all(OVERVIEW.map(async (name) => [name, await settle(RESOURCES[name].load(db, user))] as const))
+  return Object.fromEntries(parts)
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ resource: string }> }) {
@@ -176,14 +194,30 @@ export async function GET(_request: Request, { params }: { params: Promise<{ res
   const entry = Object.hasOwn(RESOURCES, resource) ? RESOURCES[resource] : undefined
   if (!entry) return NextResponse.json({ error: "Unknown resource" }, { status: 404 })
 
-  const { admin, response } = await requireSuperAdmin(entry.permission)
-  if (!admin) return response
+  const db = await createClient()
+  // Read from the token without a database request. Nobody signed in means nothing is fetched.
+  const { data: claims } = await db.auth.getClaims()
+  const userId = claims?.claims?.sub
+  if (!userId) return NextResponse.json({ error: "Unauthorized: Authentication required" }, { status: 401 })
 
-  try {
-    const db = await createClient()
-    return NextResponse.json({ data: await entry.load(db, admin) })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not load data"
-    return NextResponse.json({ error: message }, { status: 500 })
+  // The data is fetched while access is checked, to save a wait. It is only sent if the check passes,
+  // and row-level security limits what the query can read in any case.
+  const [{ admin, response }, result] = await Promise.all([
+    requireSuperAdmin(entry.permission),
+    settle(entry.load(db, { userId, email: claims.claims.email ?? "" })),
+  ])
+  if (!admin) return response
+  if (result.error) return NextResponse.json({ error: result.error }, { status: 500 })
+
+  // Parts of the overview this admin's role may not read are left out
+  if (resource === "overview") {
+    const parts = result.data as Record<string, Part>
+    for (const name of OVERVIEW) {
+      const needed = RESOURCES[name].permission
+      if (needed && !admin.roles.includes("Super Admin") && !admin.permissions.includes(needed)) {
+        parts[name] = { data: null, error: `Forbidden: Missing required permission '${needed}'` }
+      }
+    }
   }
+  return NextResponse.json({ data: result.data })
 }
