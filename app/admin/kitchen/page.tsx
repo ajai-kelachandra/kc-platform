@@ -1,8 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Maximize, Printer } from "lucide-react"
-import { printKot } from "@/lib/print-kot"
+import { Maximize } from "lucide-react"
 import { usePolling } from "@/lib/use-polling"
 import { useLive } from "@/lib/use-live"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
@@ -42,7 +41,6 @@ export default function RestaurantKitchenPage() {
   // Owners and managers get the popup and its sound; a kitchen login only has this screen
   const restaurant = useRestaurant()
   const isKitchenLogin = restaurant?.role === "KITCHEN"
-  const restaurantName = restaurant?.restaurant.name ?? ""
   const known = useRef<Set<string> | null>(null)
 
   useEffect(() => {
@@ -131,15 +129,7 @@ export default function RestaurantKitchenPage() {
                         ))}
                       </ul>
                       {order.notes && <p className="mb-2 bg-yellow-100 px-1.5 py-1 text-xs">{order.notes}</p>}
-                      <div className="flex gap-1.5 font-sans">
-                        <button
-                          onClick={() => printKot({ restaurant: restaurantName, table: order.table, number: order.number, createdAt: order.createdAt, notes: order.notes, items: order.items })}
-                          aria-label={`Print ticket for table ${order.table}`}
-                          title="Print kitchen ticket"
-                          className="flex shrink-0 items-center rounded-md bg-zinc-100 px-2.5 text-zinc-600 hover:bg-zinc-200"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                        </button>
+                      <div className="flex font-sans">
                         <button
                           disabled={savingId === order.id}
                           onClick={() => move(order.id, column.next)}

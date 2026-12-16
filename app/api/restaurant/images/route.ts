@@ -2,15 +2,12 @@ import { NextResponse } from "next/server"
 import { requireRestaurant, MENU_MANAGERS } from "@/lib/auth/restaurant"
 import { IMAGE_BUCKET, removeImage } from "@/lib/images"
 
-const MAX_BYTES = 2 * 1024 * 1024
+const MAX_BYTES = 1024 * 1024
 
-// Reads the file's first bytes, so a renamed file cannot pass as a picture
-function imageType(bytes: Uint8Array) {
+// Reads the file's first bytes, so a renamed file cannot pass as a WebP picture
+function isWebp(bytes: Uint8Array) {
   const text = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to))
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { ext: "jpg", mime: "image/jpeg" }
-  if (bytes[0] === 0x89 && text(1, 4) === "PNG") return { ext: "png", mime: "image/png" }
-  if (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") return { ext: "webp", mime: "image/webp" }
-  return null
+  return text(0, 4) === "RIFF" && text(8, 12) === "WEBP"
 }
 
 // The restaurant logo, for the profile screen
@@ -43,12 +40,11 @@ export async function POST(request: Request) {
   let url: string | null = null
   const file = form.get("file")
   if (file instanceof File) {
-    if (file.size > MAX_BYTES) return fail("The picture must be 2 MB or smaller.")
+    if (file.size > MAX_BYTES) return fail("The picture must be 1 MB or smaller.")
     const bytes = new Uint8Array(await file.arrayBuffer())
-    const type = imageType(bytes)
-    if (!type) return fail("Use a JPG, PNG or WebP picture.")
-    const path = `${restaurantId}/${crypto.randomUUID()}.${type.ext}`
-    const uploaded = await db.storage.from(IMAGE_BUCKET).upload(path, bytes, { contentType: type.mime })
+    if (!isWebp(bytes)) return fail("Only WebP pictures can be uploaded.")
+    const path = `${restaurantId}/${crypto.randomUUID()}.webp`
+    const uploaded = await db.storage.from(IMAGE_BUCKET).upload(path, bytes, { contentType: "image/webp" })
     if (uploaded.error) return fail(uploaded.error.message, 500)
     url = db.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
   }

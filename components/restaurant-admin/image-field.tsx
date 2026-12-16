@@ -7,6 +7,7 @@ import { showAlert } from "@/components/ui/app-dialogs"
 
 // Long enough for a full-width photo on a phone
 const MAX_SIDE = 800
+const MAX_BYTES = 1024 * 1024
 
 /** A smaller copy of the picture, so guests download less. Returns the original if that is not possible or not smaller. */
 async function shrink(file: File): Promise<File> {
@@ -20,9 +21,9 @@ async function shrink(file: File): Promise<File> {
     if (!context) return file
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     bitmap.close()
-    // WebP keeps see-through areas. A browser that cannot write it answers with a PNG.
+    // A browser that cannot write WebP answers with a PNG, so the original is kept then
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", 0.82))
-    if (!blob || blob.size >= file.size) return file
+    if (!blob || blob.type !== "image/webp" || blob.size >= file.size) return file
     return new File([blob], "picture", { type: blob.type })
   } catch {
     return file
@@ -40,12 +41,10 @@ export function ImageField({ url, target, id, label, onChange }: {
   const [isSaving, setIsSaving] = useState(false)
 
   const send = async (picked?: File) => {
+    if (picked && picked.type !== "image/webp") return showAlert("Only WebP pictures can be uploaded.", "Wrong file type")
+    if (picked && picked.size > MAX_BYTES) return showAlert("The picture must be 1 MB or smaller.", "Too large")
     setIsSaving(true)
     const file = picked && (await shrink(picked))
-    if (file && file.size > 2 * 1024 * 1024) {
-      setIsSaving(false)
-      return showAlert("The picture must be 2 MB or smaller.", "Too large")
-    }
     const form = new FormData()
     form.set("target", target)
     if (id) form.set("id", id)
@@ -66,7 +65,7 @@ export function ImageField({ url, target, id, label, onChange }: {
         {isSaving ? "Saving..." : url ? `Change ${label}` : `Add ${label}`}
         <input
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/webp"
           disabled={isSaving}
           className="sr-only"
           onChange={(e) => {
@@ -76,6 +75,7 @@ export function ImageField({ url, target, id, label, onChange }: {
           }}
         />
       </label>
+      <span className="text-[11px] text-zinc-500">WebP, up to 1 MB</span>
       {url && (
         <button type="button" disabled={isSaving} onClick={() => send()} className="text-[11px] text-red-600 hover:underline">
           Remove
