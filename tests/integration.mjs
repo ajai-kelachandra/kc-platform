@@ -300,7 +300,8 @@ async function main() {
 
   section("Page access")
   const access = (roles, who = owner) => admin("/api/restaurant/access", { roles }, who)
-  const pagesOf = async (who) => (await admin("/api/restaurant/me", undefined, who)).data?.pages
+  const pagesOf = async (who) => (await admin("/api/restaurant/me", undefined, who)).data?.pages ?? []
+  const sameSet = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort())
   const accessRows = await admin("/api/restaurant/access")
   check("Owner reads the access for every configurable role", accessRows.data?.length === 5, accessRows.json)
   check("Waiter cannot read or change page access",
@@ -314,11 +315,11 @@ async function main() {
 
   check("Owner limits the waiter to tables and menu", (await access({ WAITER: ["tables", "menu"] })).status === 200)
   const waiterAfter = await pagesOf(waiter)
-  check("The waiter's pages change", JSON.stringify([...waiterAfter].sort()) === JSON.stringify(["menu", "tables"]), waiterAfter)
+  check("The waiter's pages change", sameSet(waiterAfter, ["menu", "tables"]), waiterAfter)
   const offPage = await call("/admin/orders", { who: waiter })
   check("A page that was switched off redirects to one that is allowed", offPage.status === 307 && offPage.location?.endsWith("/admin/tables"), offPage)
   check("A page that is still on opens", (await call("/admin/tables", { who: waiter })).status === 200)
-  check("Another restaurant's owner cannot change this restaurant", (await access({ WAITER: ["orders"] }, other)).status === 200 && (await pagesOf(waiter)).length === 2)
+  check("Another restaurant's owner cannot change this restaurant", (await access({ WAITER: ["orders"] }, other)).status === 200 && sameSet(await pagesOf(waiter), ["menu", "tables"]))
 
   check("A page the role may never open is ignored", (await access({ WAITER: ["tables", "staff", "settings"] })).status === 200)
   const clipped = await pagesOf(waiter)
@@ -331,10 +332,11 @@ async function main() {
   check("Kitchen still cannot open orders", (await call("/admin/orders", { who: kitchen })).status === 307)
 
   const adminUser = await makeUser(A, "ADMIN", "admin-a")
-  check("An admin cannot change what admins can open", (await access({ ADMIN: ["settings"] }, adminUser)).status === 400)
+  check("An admin cannot change what admins can open", (await access({ ADMIN: ["settings"] }, adminUser)).error === "Nothing to save.")
   check("An admin can change a waiter's pages", (await access({ WAITER: ["orders", "tables"] }, adminUser)).status === 200)
   check("An admin who sends only their own role gets 'nothing to save'", (await access({ ADMIN: ["settings", "staff"] }, adminUser)).error === "Nothing to save.")
-  check("Waiter is restored", (await access({ WAITER: ["orders", "tables", "menu"], KITCHEN: ["kitchen"] })).status === 200)
+  const restored = await access({ WAITER: waiterBefore, KITCHEN: ["kitchen"] })
+  check("Waiter is restored to the starting pages", restored.status === 200 && sameSet(await pagesOf(waiter), waiterBefore), await pagesOf(waiter))
 
   section("Closing up")
   check("Waiter stops the session", (await tablesApi({ action: "stopSession", id: tableId }, waiter)).status === 200)

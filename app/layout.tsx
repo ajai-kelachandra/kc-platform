@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "KC and CO — Super Admin Control Center",
-  description: "Enterprise Multi-Tenant Restaurant SaaS Platform Administration",
+  title: "KC and CO ",
+  description: "Enterprise Multi-Tenant Restaurant Platform Administration",
 };
 
 export default function RootLayout({
