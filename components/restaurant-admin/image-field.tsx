@@ -5,6 +5,30 @@ import { ImagePlus } from "lucide-react"
 import { SOFT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
 
+// Long enough for a full-width photo on a phone
+const MAX_SIDE = 800
+
+/** A smaller copy of the picture, so guests download less. Returns the original if that is not possible or not smaller. */
+async function shrink(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const context = canvas.getContext("2d")
+    if (!context) return file
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    // WebP keeps see-through areas. A browser that cannot write it answers with a PNG.
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", 0.82))
+    if (!blob || blob.size >= file.size) return file
+    return new File([blob], "picture", { type: blob.type })
+  } catch {
+    return file
+  }
+}
+
 /** Shows a picture with buttons to upload or remove it. */
 export function ImageField({ url, target, id, label, onChange }: {
   url: string | null
@@ -15,13 +39,17 @@ export function ImageField({ url, target, id, label, onChange }: {
 }) {
   const [isSaving, setIsSaving] = useState(false)
 
-  const send = async (file?: File) => {
-    if (file && file.size > 2 * 1024 * 1024) return showAlert("The picture must be 2 MB or smaller.", "Too large")
+  const send = async (picked?: File) => {
+    setIsSaving(true)
+    const file = picked && (await shrink(picked))
+    if (file && file.size > 2 * 1024 * 1024) {
+      setIsSaving(false)
+      return showAlert("The picture must be 2 MB or smaller.", "Too large")
+    }
     const form = new FormData()
     form.set("target", target)
     if (id) form.set("id", id)
     if (file) form.set("file", file)
-    setIsSaving(true)
     const res = await fetch("/api/restaurant/images", { method: "POST", body: form }).catch(() => null)
     const body = await res?.json().catch(() => null)
     setIsSaving(false)

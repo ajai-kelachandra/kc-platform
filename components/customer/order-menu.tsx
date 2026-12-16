@@ -39,6 +39,9 @@ function newKey() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+// Sold-out dishes, prices and offers are picked up by loading everything again after this long
+const MENU_AGE_MS = 40 * 1000
+
 // A basket left behind is forgotten, so the next guest at the table does not find it
 const KEEP_CART_MS = 3 * 60 * 60 * 1000
 
@@ -57,12 +60,17 @@ export function OrderMenu({ token }: { token: string }) {
   const searchBox = useRef<HTMLInputElement>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  // How many orders were listed when the last one was placed, until the new one is listed too
+  const [placedAfter, setPlacedAfter] = useState<number | null>(null)
   // Sending the same basket again keeps the same key, so it cannot become two orders
   const attempt = useRef({ basket: "", key: "" })
   // Names of dishes seen on the menu, and the ones that sold out while in the basket
   const dishNames = useRef(new Map<string, string>())
   const [soldOut, setSoldOut] = useState<string[]>([])
   const url = `/api/public/table/${encodeURIComponent(token)}`
+
+  // When the whole menu was last loaded
+  const menuLoadedAt = useRef(0)
 
   const load = useCallback(() => {
     return fetch(url, { cache: "no-store" })
@@ -73,11 +81,22 @@ export function OrderMenu({ token }: { token: string }) {
           if (res.status === 404) setMenu(null)
           throw new Error(body.error)
         }
+        menuLoadedAt.current = Date.now()
         setMenu(body.data)
         setError(null)
       })
       .catch((err: Error) => setError(err.message || "Could not load the menu"))
   }, [url])
+
+  // Orders and requests only, which is much less to fetch. Falls back to everything if that is not possible.
+  const refresh = useCallback(async () => {
+    if (Date.now() - menuLoadedAt.current >= MENU_AGE_MS) return load()
+    const res = await fetch(`${url}?only=status`, { cache: "no-store" }).catch(() => null)
+    const body = res?.ok ? await res.json().catch(() => null) : null
+    if (!body?.data) return load()
+    setMenu((current) => current && { ...current, ...body.data })
+    setError(null)
+  }, [url, load])
 
   // The basket is kept on this phone, separately for each table, so a refresh does not lose it
   const [restored, setRestored] = useState(false)
@@ -112,8 +131,8 @@ export function OrderMenu({ token }: { token: string }) {
   // and not at all while the phone's screen is off or another app is in front (it refreshes the moment you return).
   const inProgress = menu?.orders.some((o) => !["SERVED", "COMPLETED", "REJECTED", "CANCELLED"].includes(o.status))
   const waiting = !!menu && (!menu.open || !!inProgress || !!menu.cleaning || !!menu.requests?.length)
-  const live = useLive(`table:${token}`, load)
-  usePolling(load, waiting && !live ? 15000 : 45000)
+  const live = useLive(`table:${token}`, refresh)
+  usePolling(refresh, waiting && !live ? 15000 : 45000)
 
   // A dish in the basket that the restaurant has since sold out is taken out, and the guest is told
   useEffect(() => {
@@ -182,7 +201,7 @@ export function OrderMenu({ token }: { token: string }) {
       body: JSON.stringify(kind === "CLEAN" ? { action: "clean" } : { action: "help", kind }),
     }).catch(() => null)
     const body = await res?.json().catch(() => null)
-    await load()
+    await refresh()
     if (!res?.ok) await showAlert(body?.error || "No connection. Please try again.", "Not sent")
   }
 
@@ -200,10 +219,12 @@ export function OrderMenu({ token }: { token: string }) {
       attempt.current = { basket: "", key: "" }
       setCart({})
       setNotes("")
-      await load()
+      // The order is saved, so say so now and fetch the list afterwards
+      setPlacedAfter(menu.orders.length)
       setCartOpen(false)
       setView("orders")
       window.scrollTo({ top: 0 })
+      void refresh()
     } else {
       const body = await res?.json().catch(() => null)
       await load()
@@ -368,7 +389,10 @@ export function OrderMenu({ token }: { token: string }) {
 
         {view === "orders" ? (
           <div className="p-3">
-            {menu.orders.length ? <OrderTracker orders={menu.orders} /> : <p className="py-10 text-center text-xs text-zinc-600">You have not ordered anything yet.</p>}
+            {placedAfter !== null && menu.open && menu.orders.length <= placedAfter && (
+              <p role="status" className="mb-2 rounded-xl bg-emerald-100 px-3 py-2 text-xs text-emerald-800">Order placed. It will appear here in a moment.</p>
+            )}
+            {menu.orders.length ? <OrderTracker orders={menu.orders} /> : <p className="py-10 text-center text-xs text-zinc-600">{placedAfter !== null && menu.open ? "" : "You have not ordered anything yet."}</p>}
           </div>
         ) : (
           <>

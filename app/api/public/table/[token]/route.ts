@@ -4,15 +4,23 @@ import { createClient } from "@/lib/supabase/server"
 // Public: diners are not signed in. The database functions check the table code.
 type Params = { params: Promise<{ token: string }> }
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { token } = await params
   const db = await createClient()
+  const inactive = () => NextResponse.json({ error: "This QR code is not active. Please ask the staff." }, { status: 404 })
+  // Routine updates ask only for what changes during a meal
+  if (new URL(request.url).searchParams.get("only") === "status") {
+    const status = await db.rpc("qr_status", { p_token: token })
+    // Also the answer until the guest status SQL has been run; the page then loads everything instead
+    if (status.error) return NextResponse.json({ error: "Status is not available." }, { status: 501 })
+    return status.data ? NextResponse.json({ data: status.data }) : inactive()
+  }
   const { data, error } = await db.rpc("qr_menu", { p_token: token })
   if (error) {
     console.error("qr_menu failed:", error.message)
     return NextResponse.json({ error: "The menu could not be loaded. Please ask the staff." }, { status: 500 })
   }
-  if (!data) return NextResponse.json({ error: "This QR code is not active. Please ask the staff." }, { status: 404 })
+  if (!data) return inactive()
   // Extra details only; the menu still works without them. They do not depend on each other, so they run together.
   // The cleaning and lock answers are null until their SQL files have been run, which hides the button / locks nothing.
   const [info, cleaning, highlights, locked, requests] = await Promise.all([
