@@ -15,6 +15,11 @@ import { useScrollbarOnScroll } from "@/lib/use-scrollbar-on-scroll"
 import type { RestaurantContext } from "@/lib/auth/restaurant"
 import { homeHref } from "@/lib/auth/pages"
 
+import { Poppins } from "next/font/google"
+
+// Only the shop name uses it; everything else keeps the app font
+const shopFont = Poppins({ weight: "600", subsets: ["latin"], display: "swap" })
+
 const Context = createContext<RestaurantContext | null>(null)
 const SearchContext = createContext("")
 
@@ -101,7 +106,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
               {/* <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black text-[11px] text-white">
                 {name.slice(0, 2).toUpperCase()}
               </span> */}
-              <span className="truncate">{name}</span>
+              <span className={`truncate ${shopFont.className}`}>{name}</span>
             </Link>
             {SEARCH_HINTS[pathname] && (
               <div className="relative hidden max-w-sm flex-1 sm:block">

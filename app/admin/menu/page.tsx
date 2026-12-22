@@ -8,6 +8,7 @@ import { useRestaurant, useSearch } from "@/components/restaurant-admin/layout/s
 import { BUTTON, FIELD, PANEL, SOFT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
 import { formatCurrency } from "@/lib/utils"
 import { DishOptions } from "@/components/restaurant-admin/dish-options"
+import { Switch } from "@/components/ui/switch"
 import {
   Dialog,
   DialogContent,
@@ -46,6 +47,7 @@ export default function RestaurantMenuPage() {
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [newCategory, setNewCategory] = useState("")
   const [isSaving, setIsSaving] = useState(false)
+  const [toggling, setToggling] = useState<Set<string>>(new Set())
 
   const load = useCallback(() => {
     return fetch("/api/restaurant/menu", { cache: "no-store" })
@@ -81,6 +83,33 @@ export default function RestaurantMenuPage() {
       return true
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  // Flips one dish at once, so the switch moves right away and the others stay usable.
+  const toggleAvailability = async (id: string, on: boolean) => {
+    setItems((all) => all.map((i) => (i.id === id ? { ...i, is_available: on } : i)))
+    setToggling((s) => new Set(s).add(id))
+    try {
+      const res = await fetch("/api/restaurant/menu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "setAvailability", id, is_available: on }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        setItems((all) => all.map((i) => (i.id === id ? { ...i, is_available: !on } : i)))
+        showAlert(body?.error || "The change could not be saved", "Not saved")
+      }
+    } catch {
+      setItems((all) => all.map((i) => (i.id === id ? { ...i, is_available: !on } : i)))
+      showAlert("The change could not be saved", "Not saved")
+    } finally {
+      setToggling((s) => {
+        const next = new Set(s)
+        next.delete(id)
+        return next
+      })
     }
   }
 
@@ -201,14 +230,17 @@ export default function RestaurantMenuPage() {
                     <td className="px-2 text-zinc-600">{categories.find((c) => c.id === item.category_id)?.name}</td>
                     <td className="px-2 tabular-nums text-zinc-900">{formatCurrency(Number(item.base_price))}</td>
                     <td className="px-2">
-                      <button
-                        disabled={!canEdit || isSaving}
-                        onClick={() => send({ action: "setAvailability", id: item.id, is_available: !item.is_available })}
-                        title={canEdit ? "Click to change availability" : undefined}
-                        className={`rounded-md px-2 py-1 text-[11px] ${item.is_available ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}
-                      >
-                        {item.is_available ? "Available" : "Sold out"}
-                      </button>
+                      <div className="flex items-center gap-2" title={canEdit ? "Switch availability on or off" : undefined}>
+                        <Switch
+                          checked={item.is_available}
+                          disabled={!canEdit || toggling.has(item.id)}
+                          onCheckedChange={(on) => toggleAvailability(item.id, on)}
+                          className={item.is_available ? "bg-emerald-500" : "bg-zinc-300"}
+                        />
+                        <span className={`text-[11px] ${item.is_available ? "text-emerald-700" : "text-rose-700"}`}>
+                          {item.is_available ? "Available" : "Sold out"}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-2">
                       {canEdit && (
@@ -282,9 +314,14 @@ export default function RestaurantMenuPage() {
                 <label className="flex items-center gap-1.5">
                   <input type="checkbox" checked={form.veg} onChange={(e) => setForm({ ...form, veg: e.target.checked })} /> Vegetarian
                 </label>
-                <label className="flex items-center gap-1.5">
-                  <input type="checkbox" checked={form.is_available} onChange={(e) => setForm({ ...form, is_available: e.target.checked })} /> Available
-                </label>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={form.is_available}
+                    onCheckedChange={(on) => setForm({ ...form, is_available: on })}
+                    className={form.is_available ? "bg-emerald-500" : "bg-zinc-300"}
+                  />
+                  Available
+                </div>
               </div>
               <DialogFooter className="gap-2 pt-2">
                 <button type="button" onClick={() => setForm(null)} className="rounded-full px-4 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100">
