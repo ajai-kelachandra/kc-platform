@@ -84,7 +84,7 @@ export function RestaurantLoginForm({ kind }: { kind: "owner" | "staff" }) {
     `flex-1 rounded-lg py-2 text-center text-xs font-medium transition ${active ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-900"}`
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#ECE9E7] px-4 py-10">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-transparent px-4 py-10">
       <img src="/kc-and-co-logo.png" alt="KC and CO" width={800} height={204} className="mb-8 h-auto w-32" />
 
       <div className="w-full max-w-md rounded-3xl border border-white/70 bg-white/45 p-6 sm:p-8">

@@ -226,3 +226,6 @@ html[data-admin-theme="dark"] img { filter: brightness(0.92); }
 }
 /* The active menu item keeps white text (it is marked important), so its pill becomes a raised dark grey */
 html[data-admin-theme="dark"] [class~="bg-black"][class~="!text-white"] { background-color: #2e2e2e; }
+
+/* The KC and CO logo is black, so it turns white on the dark admin */
+html[data-admin-theme="dark"] .restaurant-admin img[alt="KC and CO"] { filter: brightness(0) invert(1); }
