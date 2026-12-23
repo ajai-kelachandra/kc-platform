@@ -61,7 +61,7 @@ export function DishChooser({ dish, onAdd, onClose }: { dish: Dish; onAdd: (choi
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className={`${SHEET} overflow-y-auto p-5`}>
+      <DialogContent className={`${SHEET} overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]`}>
         <DialogHeader>
           <DialogTitle className="text-sm font-bold text-zinc-900">{dish.name}</DialogTitle>
           <DialogDescription className="text-[11px] text-zinc-500">Make your choice.</DialogDescription>

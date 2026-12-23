@@ -49,9 +49,9 @@ const STYLES = {
 }
 // Order board columns, in the order a dish moves through them
 const COLUMNS = [
-  { title: "New", statuses: ["NEW", "ACCEPTED"], chip: "bg-rose-100 text-rose-700" },
-  { title: "Preparing", statuses: ["PREPARING"], chip: "bg-amber-100 text-amber-700" },
-  { title: "Ready", statuses: ["READY"], chip: "bg-emerald-100 text-emerald-700" },
+  { title: "New", statuses: ["NEW", "ACCEPTED"], chip: "bg-rose-100 text-rose-700", dot: "bg-rose-500", edge: "border-l-rose-400", empty: "New orders show up here" },
+  { title: "Preparing", statuses: ["PREPARING"], chip: "bg-amber-100 text-amber-700", dot: "bg-amber-500", edge: "border-l-amber-400", empty: "Nothing in the kitchen" },
+  { title: "Ready", statuses: ["READY"], chip: "bg-emerald-100 text-emerald-700", dot: "bg-emerald-500", edge: "border-l-emerald-400", empty: "Nothing waiting to be served" },
 ]
 const FILTERS = [
   { id: "ALL", label: "All tables" },
@@ -215,6 +215,16 @@ export default function RestaurantOrdersPage() {
   const liveOrders = openTables.flatMap((t) => t.orders.map((o) => ({ ...o, table: t.number })))
   const userName = (restaurant?.email ?? "").split("@")[0]
   const setStatus = (orderId: string, status: string, reason?: string) => send({ action: "setOrderStatus", orderId, status, reason })
+  const stats = (
+    <Stats
+      items={[
+        { label: "Total tables", value: tables.length, icon: Armchair },
+        { label: "In session", value: openTables.length, icon: Users },
+        { label: "New orders", value: liveOrders.filter((o) => o.status === "NEW").length, icon: BellRing },
+        { label: "Open bills", value: formatCurrency(openTables.reduce((sum, t) => sum + tableTotal(t), 0)), icon: Receipt },
+      ]}
+    />
+  )
 
   return (
     <div className="space-y-5">
@@ -233,14 +243,8 @@ export default function RestaurantOrdersPage() {
         </p>
       )}
 
-      <Stats
-        items={[
-          { label: "Total tables", value: tables.length, icon: Armchair },
-          { label: "In session", value: openTables.length, icon: Users },
-          { label: "New orders", value: liveOrders.filter((o) => o.status === "NEW").length, icon: BellRing },
-          { label: "Open bills", value: formatCurrency(openTables.reduce((sum, t) => sum + tableTotal(t), 0)), icon: Receipt },
-        ]}
-      />
+      {/* Wide screens: the figures lead. Phones: the tables lead and the figures follow them. */}
+      <div className="max-md:hidden">{stats}</div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-5">
@@ -280,7 +284,7 @@ export default function RestaurantOrdersPage() {
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border-2 border-rose-500 bg-white" /> Needs attention</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-3 gap-y-5 min-[480px]:grid-cols-3 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-5">
+            <div className="grid grid-cols-3 gap-x-2 gap-y-5 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-5">
               {visible.map((table) => {
                 const style = STYLES[stateOf(table)]
                 const alert = hasNewOrder(table) ? "New order" : calling(table) ? REQUEST_LABEL[calling(table)!] : null
@@ -342,24 +346,47 @@ export default function RestaurantOrdersPage() {
             </div>
           </section>
 
+          <div className="md:hidden">{stats}</div>
+
           <section>
             <PanelTitle title="Order board" hint="Move each order along as the kitchen works on it" />
-            <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
+            <div className="grid items-start gap-3 md:grid-cols-3">
               {COLUMNS.map((column) => {
                 const orders = liveOrders.filter((o) => column.statuses.includes(o.status))
                 return (
-                  <div key={column.title} className="min-w-[85%] shrink-0 snap-start space-y-2 sm:min-w-[60%] md:min-w-0">
-                    <h3 className="flex items-center gap-2 rounded-xl bg-white/60 px-3 py-2 text-xs text-zinc-900">
+                  <div key={column.title} className="min-w-0 space-y-2 rounded-2xl bg-white/30 p-2">
+                    <h3 className="flex items-center gap-2 px-2 py-1.5 text-sm text-zinc-900">
+                      <span className={`h-2 w-2 rounded-full ${column.dot}`} aria-hidden="true" />
                       {column.title}
-                      <span className={`rounded-md px-1.5 text-[10px] ${column.chip}`}>{orders.length}</span>
+                      <span className={`ml-auto min-w-6 rounded-lg px-2 py-0.5 text-center text-xs tabular-nums ${orders.length ? column.chip : "bg-white/70 text-zinc-400"}`}>{orders.length}</span>
                     </h3>
+                    {orders.length === 0 && (
+                      <p className="rounded-xl border border-dashed border-zinc-300 px-3 py-6 text-center text-[11px] text-zinc-400">{column.empty}</p>
+                    )}
                     {orders.map((order) => (
-                      <article key={order.id} className="space-y-2 rounded-xl border border-white/70 bg-white/45 p-3 text-xs">
-                        <div className="flex justify-between text-zinc-900">
-                          <span>Table {order.table}{order.number ? `, order ${order.number}` : ""}</span>
-                          <span className="tabular-nums">{formatCurrency(order.total)}</span>
+                      <article key={order.id} className={`space-y-3 rounded-xl border border-l-4 border-white/70 bg-white/70 p-3 text-xs shadow-sm ${column.edge}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-sm text-white">{order.table}</span>
+                            <div>
+                              <p className="text-zinc-900">Table {order.table}</p>
+                              <p className="text-[11px] text-zinc-500">
+                                {order.number ? `Order ${order.number}` : "Order"}
+                                {order.createdAt && ` · ${elapsed(order.createdAt)} ago`}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="tabular-nums text-sm text-zinc-900">{formatCurrency(order.total)}</span>
                         </div>
-                        <p className="text-[11px] text-zinc-500">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
+                        <ul className="space-y-1 border-t border-dashed border-zinc-200 pt-2.5">
+                          {order.items.map((i, n) => (
+                            <li key={n} className="flex gap-2 text-zinc-700">
+                              <span className="w-6 shrink-0 tabular-nums text-zinc-900">{i.quantity}×</span>
+                              <span className="min-w-0">{i.name}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {order.notes && <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">Note: {order.notes}</p>}
                         <div className="flex items-center justify-between gap-2">
                           <button
                             onClick={() => printKot({ restaurant: restaurant?.restaurant.name ?? "", table: order.table, number: order.number, createdAt: order.createdAt, notes: order.notes, items: order.items })}
@@ -383,22 +410,28 @@ export default function RestaurantOrdersPage() {
         <section>
           <PanelTitle title="Open bills" hint="Tables currently in session" />
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-            {openTables.length === 0 && <p className={`${PANEL} text-xs text-zinc-500 sm:col-span-2 xl:col-span-1`}>No table is in session.</p>}
+            {openTables.length === 0 && (
+              <p className={`${PANEL} border-dashed py-8 text-center text-xs text-zinc-500 sm:col-span-2 xl:col-span-1`}>
+                No table is in session. Start one from the tables above.
+              </p>
+            )}
             {openTables.map((table) => {
               const orders = table.orders.filter((o) => !isVoid(o.status))
               const served = orders.filter((o) => o.status === "SERVED" || o.status === "COMPLETED").length
               return (
-                <button key={table.id} onClick={() => setSelectedId(table.id)} className={`${PANEL} w-full space-y-3 text-left hover:bg-white`}>
-                  <span className="flex justify-between text-sm text-zinc-900">
-                    <span>Table {table.number}</span>
-                    <span className="tabular-nums">{formatCurrency(tableTotal(table))}</span>
-                  </span>
-                  <span className="block h-1.5 overflow-hidden rounded-full bg-white">
-                    <span className="block h-full rounded-full bg-zinc-800" style={{ width: `${orders.length ? (served / orders.length) * 100 : 0}%` }} />
-                  </span>
-                  <span className="flex justify-between text-[11px] text-zinc-500">
-                    <span>{served} of {orders.length} orders served</span>
-                    <span>{elapsed(table.openedAt!)}</span>
+                <button key={table.id} onClick={() => setSelectedId(table.id)} className={`${PANEL} group flex w-full gap-3 text-left transition hover:bg-white hover:shadow-sm`}>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-base text-white">{table.number}</span>
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-zinc-500">Table {table.number} · {elapsed(table.openedAt!)}</span>
+                      <span className="text-base tabular-nums text-zinc-900">{formatCurrency(tableTotal(table))}</span>
+                    </span>
+                    <span className="block h-1.5 overflow-hidden rounded-full bg-white">
+                      <span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${orders.length ? (served / orders.length) * 100 : 0}%` }} />
+                    </span>
+                    <span className="block text-[11px] text-zinc-500">
+                      {orders.length === 0 ? "No orders yet" : `${served} of ${orders.length} ${orders.length === 1 ? "order" : "orders"} served`}
+                    </span>
                   </span>
                 </button>
               )

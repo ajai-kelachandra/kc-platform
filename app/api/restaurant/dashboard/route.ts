@@ -15,7 +15,7 @@ export async function GET() {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db
       .from("orders")
-      .select("id, status, total_amount, created_at, restaurant_tables(table_number), order_items(item_name_snapshot, variant_name_snapshot, addons_snapshot, quantity, line_total)")
+      .select("id, status, total_amount, created_at, restaurant_tables(table_number), order_items(item_name_snapshot, variant_name_snapshot, addons_snapshot, quantity, line_total, menu_items(image_url))")
       .eq("restaurant_id", context.restaurant.id)
       .not("status", "in", "(CANCELLED,REJECTED)")
       .gte("created_at", since)
@@ -38,6 +38,7 @@ export async function GET() {
         label: lineName(i),
         quantity: i.quantity,
         total: Number(i.line_total),
+        image: i.menu_items?.image_url ?? null,
       })),
     })),
   })

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Mail, Plus, Trash2, UserCheck, Users } from "lucide-react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { useRestaurant } from "@/components/restaurant-admin/layout/shell"
-import { BUTTON, FIELD, PANEL, SOFT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
+import { BUTTON, FIELD, PANEL, SOFT, STACK, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
 import { showAlert, showConfirm } from "@/components/ui/app-dialogs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
@@ -121,26 +121,26 @@ export default function RestaurantStaffPage() {
 
           <section className={PANEL}>
             <PanelTitle title="Team" hint="Who can sign in to your restaurant" />
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[32rem] text-left text-xs">
-                <thead className="text-zinc-500">
+            <div className="sm:overflow-x-auto">
+              <table className={STACK.table}>
+                <thead className={STACK.head}>
                   <tr className="border-b border-white">
                     {["Email", "Role", "Status", "Actions"].map((h) => (
                       <th key={h} className="px-2 py-2 font-normal">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white">
+                <tbody className={STACK.body}>
                   {members.map((member) => {
                     const locked = member.isSelf || member.role === "OWNER" || (member.role === "ADMIN" && !isOwner)
                     const active = member.status === "ACTIVE"
                     return (
-                      <tr key={member.id}>
-                        <td className="px-2 py-3 text-zinc-900">
+                      <tr key={member.id} className={STACK.row}>
+                        <td className={`${STACK.first} break-all text-sm text-zinc-900 sm:text-xs`}>
                           {member.email}
                           {member.isSelf && <span className="text-zinc-500"> (you)</span>}
                         </td>
-                        <td className="px-2">
+                        <td className={STACK.cell}>
                           {locked ? (
                             <span className="rounded-md bg-white px-2 py-1 text-[11px] text-zinc-700">{roleName(member.role)}</span>
                           ) : (
@@ -157,12 +157,12 @@ export default function RestaurantStaffPage() {
                             </select>
                           )}
                         </td>
-                        <td className="px-2">
+                        <td className={STACK.cell}>
                           <span className={`rounded-md px-2 py-1 text-[11px] ${active ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
                             {active ? "Active" : "Suspended"}
                           </span>
                         </td>
-                        <td className="px-2">
+                        <td className={STACK.end}>
                           {!locked && (
                             <div className="flex items-center gap-2">
                               <button disabled={isSaving} onClick={() => send({ action: active ? "suspend" : "activate", id: member.id })} className={`${SOFT} !py-1`}>
@@ -173,7 +173,7 @@ export default function RestaurantStaffPage() {
                                 onClick={async () => (await showConfirm(`Remove ${member.email} from your team?`, { danger: true })) && send({ action: "remove", id: member.id })}
                                 aria-label={`Remove ${member.email}`}
                                 title="Remove"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-white hover:text-red-600"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 hover:bg-white hover:text-red-600 sm:h-7 sm:w-7"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -184,15 +184,15 @@ export default function RestaurantStaffPage() {
                     )
                   })}
                   {invites.map((i) => (
-                    <tr key={i.id}>
-                      <td className="px-2 py-3 text-zinc-900">{i.email}</td>
-                      <td className="px-2">
+                    <tr key={i.id} className={STACK.row}>
+                      <td className={`${STACK.first} break-all text-sm text-zinc-900 sm:text-xs`}>{i.email}</td>
+                      <td className={STACK.cell}>
                         <span className="rounded-md bg-white px-2 py-1 text-[11px] text-zinc-700">{roleName(i.role)}</span>
                       </td>
-                      <td className="px-2">
+                      <td className={STACK.cell}>
                         <span className="rounded-md bg-amber-100 px-2 py-1 text-[11px] text-amber-700">Invited</span>
                       </td>
-                      <td className="px-2">
+                      <td className={STACK.end}>
                         {(isOwner || i.role !== "ADMIN") && (
                           <button disabled={isSaving} onClick={() => send({ action: "cancelInvite", id: i.id })} className={`${SOFT} !py-1`}>
                             Cancel invite

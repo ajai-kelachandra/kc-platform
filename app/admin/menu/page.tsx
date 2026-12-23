@@ -7,6 +7,7 @@ import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { useRestaurant, useSearch } from "@/components/restaurant-admin/layout/shell"
 import { BUTTON, FIELD, PANEL, SOFT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
 import { formatCurrency } from "@/lib/utils"
+import { DISH_PLACEHOLDER } from "@/lib/dish-placeholder"
 import { DishOptions } from "@/components/restaurant-admin/dish-options"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -31,7 +32,8 @@ type Item = {
 }
 type ItemForm = { id?: string; name: string; category_id: string; price: string; description: string; veg: boolean; is_available: boolean }
 
-const ICON = "flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-white"
+// Bigger tap target on phones
+const ICON = "flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 hover:bg-white sm:h-7 sm:w-7"
 
 export default function RestaurantMenuPage() {
   const restaurant = useRestaurant()
@@ -156,6 +158,41 @@ export default function RestaurantMenuPage() {
   )
   const soldOut = items.filter((i) => !i.is_available).length
 
+  // Shared by the phone list and the wider table
+  const availability = (item: Item) => (
+    <div className="flex items-center gap-2" title={canEdit ? "Switch availability on or off" : undefined}>
+      <Switch
+        checked={item.is_available}
+        disabled={!canEdit || toggling.has(item.id)}
+        onCheckedChange={(on) => toggleAvailability(item.id, on)}
+        aria-label={`${item.name} available`}
+        className={item.is_available ? "bg-emerald-500" : "bg-zinc-300"}
+      />
+      <span className={`text-[11px] ${item.is_available ? "text-emerald-700" : "text-rose-700"}`}>
+        {item.is_available ? "Available" : "Sold out"}
+      </span>
+    </div>
+  )
+
+  const actions = (item: Item) =>
+    canEdit && (
+      <div className="flex">
+        <button onClick={() => setOptionsFor(item)} aria-label={`Photo, sizes and add-ons for ${item.name}`} title="Photo, sizes and add-ons" className={ICON}>
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+        </button>
+        <button onClick={() => openItem(item)} aria-label={`Edit ${item.name}`} className={ICON}>
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <button
+          onClick={async () => (await showConfirm(`Delete ${item.name}?`, { danger: true })) && send({ action: "deleteItem", id: item.id })}
+          aria-label={`Delete ${item.name}`}
+          className={`${ICON} hover:text-red-600`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    )
+
   return (
     <div className="space-y-5">
       <RestaurantTopbar title="Menu" subtitle="Your dishes, prices and availability.">
@@ -203,7 +240,33 @@ export default function RestaurantMenuPage() {
         )}
 
         {visible.length > 0 && (
-          <div className="overflow-x-auto">
+          <ul className="divide-y divide-white sm:hidden">
+            {visible.map((item) => (
+              <li key={item.id} className="flex gap-3 py-3">
+                <img src={item.image_url ?? DISH_PLACEHOLDER} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-white object-cover" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm text-zinc-900">
+                        {item.dietary_labels?.includes("veg") && <span title="Vegetarian" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500" />}
+                        {item.name}
+                      </p>
+                      <p className="text-[11px] text-zinc-500">{categories.find((c) => c.id === item.category_id)?.name}</p>
+                    </div>
+                    <p className="shrink-0 text-sm tabular-nums text-zinc-900">{formatCurrency(Number(item.base_price))}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    {availability(item)}
+                    {actions(item)}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {visible.length > 0 && (
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[32rem] text-left text-xs">
               <thead className="text-zinc-500">
                 <tr className="border-b border-white">
@@ -229,38 +292,8 @@ export default function RestaurantMenuPage() {
                     </td>
                     <td className="px-2 text-zinc-600">{categories.find((c) => c.id === item.category_id)?.name}</td>
                     <td className="px-2 tabular-nums text-zinc-900">{formatCurrency(Number(item.base_price))}</td>
-                    <td className="px-2">
-                      <div className="flex items-center gap-2" title={canEdit ? "Switch availability on or off" : undefined}>
-                        <Switch
-                          checked={item.is_available}
-                          disabled={!canEdit || toggling.has(item.id)}
-                          onCheckedChange={(on) => toggleAvailability(item.id, on)}
-                          className={item.is_available ? "bg-emerald-500" : "bg-zinc-300"}
-                        />
-                        <span className={`text-[11px] ${item.is_available ? "text-emerald-700" : "text-rose-700"}`}>
-                          {item.is_available ? "Available" : "Sold out"}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-2">
-                      {canEdit && (
-                        <div className="flex">
-                          <button onClick={() => setOptionsFor(item)} aria-label={`Photo, sizes and add-ons for ${item.name}`} title="Photo, sizes and add-ons" className={ICON}>
-                            <SlidersHorizontal className="h-3.5 w-3.5" />
-                          </button>
-                          <button onClick={() => openItem(item)} aria-label={`Edit ${item.name}`} className={ICON}>
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            onClick={async () => (await showConfirm(`Delete ${item.name}?`, { danger: true })) && send({ action: "deleteItem", id: item.id })}
-                            aria-label={`Delete ${item.name}`}
-                            className={`${ICON} hover:text-red-600`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
+                    <td className="px-2">{availability(item)}</td>
+                    <td className="px-2">{actions(item)}</td>
                   </tr>
                 ))}
               </tbody>

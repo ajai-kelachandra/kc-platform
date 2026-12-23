@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Download, IndianRupee, Percent, ShoppingBag, ConciergeBell } from "lucide-react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
-import { FIELD, PANEL, SOFT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
+import { FIELD, PANEL, SOFT, STACK, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
 import { downloadCsv } from "@/lib/platform-client"
 import { formatCurrency } from "@/lib/utils"
 
@@ -166,22 +166,23 @@ export default function RestaurantReportsPage() {
               <p className="py-6 text-center text-xs text-zinc-500">None in this period.</p>
             ) : (
               <div className="max-h-80 overflow-auto">
-                <table className="w-full min-w-[32rem] text-left text-xs">
-                  <thead className="text-zinc-500">
+                <table className={STACK.table}>
+                  <thead className={STACK.head}>
                     <tr className="border-b border-white">
                       {["Date", "Table", "Status", "Value", "Reason"].map((h) => (
                         <th key={h} className="px-2 py-2 font-normal">{h}</th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white">
+                  <tbody className={STACK.body}>
                     {report.voided.map((o) => (
-                      <tr key={o.id}>
-                        <td className="px-2 py-2 text-zinc-600">{shortDate(o.date)}</td>
-                        <td className="px-2 text-zinc-900">{o.table}</td>
-                        <td className="px-2 capitalize text-zinc-600">{o.status.toLowerCase()}</td>
-                        <td className="px-2 tabular-nums text-zinc-900">{formatCurrency(o.total)}</td>
-                        <td className="px-2 text-zinc-600">{o.reason ?? ""}</td>
+                      <tr key={o.id} className={`${STACK.row} !gap-x-3 !gap-y-1`}>
+                        {/* On phones the table name leads the row (flex order); wider screens keep the column order */}
+                        <td className={`${STACK.cell} text-zinc-600 sm:py-2`}>{shortDate(o.date)}</td>
+                        <td className={`${STACK.cell} -order-1 text-zinc-900`}>{o.table}</td>
+                        <td className={`${STACK.cell} capitalize text-zinc-600`}>{o.status.toLowerCase()}</td>
+                        <td className={`${STACK.end} tabular-nums text-zinc-900`}>{formatCurrency(o.total)}</td>
+                        <td className={`${STACK.cell} order-last w-full text-[11px] text-zinc-500 empty:hidden sm:w-auto sm:text-xs sm:text-zinc-600 sm:empty:table-cell`}>{o.reason ?? ""}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowRight, BellRing, ClipboardList, Home, LayoutGrid, Minus, Plus, Receipt, Search, ShoppingCart, Sparkles } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
+import { DISH_PLACEHOLDER } from "@/lib/dish-placeholder"
 import { usePolling } from "@/lib/use-polling"
 import { useLive } from "@/lib/use-live"
 import { showAlert } from "@/components/ui/app-dialogs"
@@ -285,13 +286,7 @@ export function OrderMenu({ token }: { token: string }) {
       <article key={item.id} className={`flex flex-col min-w-0 rounded-2xl border border-black/5 bg-white p-1.5 shadow-[0_10px_24px_-18px_rgba(0,0,0,0.45)] ${asRows ? "w-28 shrink-0 snap-start" : ""}`}>
         <div className="relative">
           <button onClick={() => setViewing(item)} aria-label={`Details of ${item.name}`} className="block w-full">
-          {item.image ? (
-            <img src={item.image} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
-          ) : (
-            <span aria-hidden="true" className="flex aspect-[4/3] w-full items-center justify-center rounded-xl bg-zinc-100 text-lg font-bold text-zinc-300">
-              {item.name.charAt(0).toUpperCase()}
-            </span>
-          )}
+          <img src={item.image ?? DISH_PLACEHOLDER} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-xl bg-white object-cover" />
           </button>
           {canOrder && !hasOptions(item) && inCart > 0 && (
             <div className="absolute inset-x-0 bottom-1 flex justify-center px-1">{stepper({ id: item.id, variantId: null, addonIds: [] }, inCart, item.name)}</div>
@@ -325,7 +320,7 @@ export function OrderMenu({ token }: { token: string }) {
 
   return (
     <div className="min-h-screen bg-[#F6F5F2]">
-      <main className="mx-auto w-full max-w-md pb-16">
+      <main className="mx-auto w-full max-w-md pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
         <header className="rounded-b-3xl bg-[#111113] px-3 pb-3 pt-3 text-white">
           <div className="flex items-center gap-3">
             {menu.info?.logo && <img src={menu.info.logo} alt="" className="h-11 w-11 shrink-0 rounded-xl bg-white object-cover" />}
@@ -484,10 +479,10 @@ export function OrderMenu({ token }: { token: string }) {
 
         {/* The whole dish: larger photo, full name and description */}
         <Dialog open={viewing !== null} onOpenChange={() => setViewing(null)}>
-          <DialogContent className={`${SHEET} overflow-y-auto p-4`}>
+          <DialogContent className={`${SHEET} overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]`} onOpenAutoFocus={(e) => e.preventDefault()}>
             {viewing && (
               <>
-                {viewing.image && <img src={viewing.image} alt="" className="mt-6 aspect-[4/3] w-full rounded-2xl object-cover" />}
+                <img src={viewing.image ?? DISH_PLACEHOLDER} alt="" className="mt-6 aspect-[4/3] max-h-[45dvh] w-full rounded-2xl bg-white object-cover" />
                 <DialogHeader className="text-left">
                   <DialogTitle className="text-base font-bold leading-snug text-zinc-900">
                     {viewing.veg && vegMark}
@@ -518,7 +513,7 @@ export function OrderMenu({ token }: { token: string }) {
 
         {choosing && <DishChooser dish={choosing} onClose={() => setChoosing(null)} onAdd={(choice) => change(choice, 1)} />}
 
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-100 bg-white">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-100 bg-white pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto grid max-w-md grid-cols-4">
             {tabs.map((item) => (
               <button
@@ -540,7 +535,8 @@ export function OrderMenu({ token }: { token: string }) {
         </nav>
 
         <Dialog open={cartOpen} onOpenChange={setCartOpen}>
-          <DialogContent className={`${SHEET} flex flex-col gap-0 p-0`}>
+          {/* No auto focus: focusing the note field would open the phone keyboard over the cart */}
+          <DialogContent className={`${SHEET} flex flex-col gap-0 p-0`} onOpenAutoFocus={(e) => e.preventDefault()}>
             <DialogHeader className="px-5 pb-2 pt-5 text-left">
               <DialogTitle className="text-base font-bold text-zinc-900">Your cart</DialogTitle>
               <DialogDescription className="text-[11px] text-zinc-500">Table {menu.table}, {countLabel}</DialogDescription>
@@ -581,7 +577,7 @@ export function OrderMenu({ token }: { token: string }) {
               />
             </div>
 
-            <div className="space-y-2 border-t border-zinc-100 p-5">
+            <div className="space-y-2 border-t border-zinc-100 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               {(tax > 0 || service > 0) && (
                 <dl className="space-y-1 text-[11px] text-zinc-600">
                   {[["Dishes", subtotal], ["Tax", tax], ["Service charge", service]].map(([label, value]) =>
