@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { ImagePlus } from "lucide-react"
-import { SOFT } from "@/components/restaurant-admin/ui"
+import { SOFT_TINT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
 
 // Long enough for a full-width photo on a phone
@@ -61,7 +61,7 @@ export function ImageField({ url, target, id, label, onChange }: {
       <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
         {url ? <img src={url} alt={label} className="h-full w-full object-cover" /> : <ImagePlus className="h-5 w-5 text-zinc-400" />}
       </div>
-      <label className={`${SOFT} cursor-pointer !bg-zinc-100 focus-within:ring-2 focus-within:ring-zinc-900`}>
+      <label className={`${SOFT_TINT} cursor-pointer`}>
         {isSaving ? "Saving..." : url ? `Change ${label}` : `Add ${label}`}
         <input
           type="file"

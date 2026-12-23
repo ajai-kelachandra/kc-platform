@@ -6,7 +6,7 @@ import { useCallback, useRef, useState } from "react"
 import { Armchair, BellRing, Plus, Printer, Receipt, Users } from "lucide-react"
 import { RestaurantTopbar } from "@/components/restaurant-admin/layout/topbar"
 import { useRestaurant, useSearch } from "@/components/restaurant-admin/layout/shell"
-import { BUTTON, PANEL, SOFT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
+import { BUTTON, PANEL, SOFT, SOFT_TINT, PanelTitle, Stats } from "@/components/restaurant-admin/ui"
 import { AddTableDialog } from "@/components/restaurant-admin/add-table-dialog"
 import { TableQr, printTableQrs } from "@/components/restaurant-admin/table-qr"
 import { DishAvailability } from "@/components/restaurant-admin/dish-availability"
@@ -280,8 +280,8 @@ export default function RestaurantOrdersPage() {
 
             <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-zinc-500">
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-zinc-300 bg-zinc-200" /> Free</span>
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border-2 border-zinc-900 bg-white" /> In session</span>
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border-2 border-rose-500 bg-white" /> Needs attention</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-zinc-900 bg-white" /> In session</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-rose-500 bg-white" /> Needs attention</span>
             </div>
 
             <div className="grid grid-cols-3 gap-x-2 gap-y-5 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-5">
@@ -295,7 +295,7 @@ export default function RestaurantOrdersPage() {
                       <button
                         onClick={() => setSelectedId(table.id)}
                         aria-label={`Table ${table.number}, ${style.label}`}
-                        className={`relative flex h-24 w-full flex-col items-center justify-center gap-0.5 rounded-2xl border shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:translate-y-0 ${style.table} ${alert ? "!border-rose-500 ring-4 ring-rose-500/15" : ""}`}
+                        className={`relative flex h-24 w-full flex-col items-center justify-center gap-0.5 rounded-2xl border shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:translate-y-0 ${style.table} ${alert ? "!border-rose-500 ring-2 ring-rose-500/15" : ""}`}
                       >
                         {alert && (
                           <span className="absolute -right-1.5 -top-1.5 flex h-3.5 w-3.5" aria-hidden="true">
@@ -473,7 +473,7 @@ export default function RestaurantOrdersPage() {
               <TableQr token={selected.token} tableNumber={selected.number} />
               <button
                 onClick={() => printTableQrs(restaurant?.restaurant.name ?? "", [selected])}
-                className={`${SOFT} !bg-[#ECE9E7]`}
+                className={`${SOFT_TINT}`}
               >
                 <Printer className="h-3.5 w-3.5" /> Print this QR code
               </button>

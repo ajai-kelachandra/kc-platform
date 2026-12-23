@@ -1,9 +1,9 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Bell, ChevronDown, Search } from "lucide-react"
+import { Bell, ChevronDown, Search, X } from "lucide-react"
 import { RestaurantSidebar } from "@/components/restaurant-admin/layout/sidebar"
 import { OrderAlerts } from "@/components/restaurant-admin/order-alerts"
 import { SoldOutStrip } from "@/components/restaurant-admin/sold-out-strip"
@@ -54,6 +54,20 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
   // The search belongs to the page it was typed on
   const [query, setQuery] = useState({ path: "", text: "" })
   const search = query.path === pathname ? query.text : ""
+  // The search field is open only on the page where it was opened
+  const [searchPath, setSearchPath] = useState("")
+  const searchOpen = searchPath === pathname
+  const searchInput = useRef<HTMLInputElement>(null)
+  const openSearch = () => {
+    setSearchPath(pathname)
+    // The field is still collapsed in this render; focus it once it has opened
+    setTimeout(() => searchInput.current?.focus(), 50)
+  }
+  // Closing also clears the text, so a hidden search never keeps filtering the page
+  const closeSearch = () => {
+    setSearchPath("")
+    setQuery({ path: pathname, text: "" })
+  }
 
   useScrollbarOnScroll()
   const { theme, toggle: toggleTheme } = useAdminTheme()
@@ -105,26 +119,45 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
       <SearchContext.Provider value={search}>
         <div className="restaurant-admin flex h-screen flex-col overflow-hidden bg-[#ECE9E7]">
           <header className="flex shrink-0 items-center gap-3 px-3 py-3 md:px-4">
-            <Link href={restaurant?.pages ? homeHref(restaurant.pages) : "/admin/orders"} className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-zinc-900 sm:w-40 sm:flex-none sm:shrink-0 md:w-52">
+            <Link href={restaurant?.pages ? homeHref(restaurant.pages) : "/admin/orders"} className={`flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-zinc-900 sm:w-40 sm:flex-none sm:shrink-0 md:w-52 ${searchOpen ? "max-sm:hidden" : ""}`}>
               {/* <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black text-[11px] text-white">
                 {name.slice(0, 2).toUpperCase()}
               </span> */}
-              <span className={`truncate ${shopFont.className}`}>{name}</span>
+              {/* <span className={`truncate ${shopFont.className}`}>{name}</span> */}
+              <img src="/kc-and-co-logo.png" alt="KC and CO" width={800} height={204} className="h-auto w-24 md:w-28" />
             </Link>
-            {SEARCH_HINTS[pathname] && (
-              <div className="relative hidden max-w-sm flex-1 sm:block">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-                <input
-                  value={search}
-                  onChange={(e) => setQuery({ path: pathname, text: e.target.value })}
-                  placeholder={SEARCH_HINTS[pathname]}
-                  aria-label={SEARCH_HINTS[pathname]}
-                  className="h-10 w-full rounded-xl bg-white/55 pl-10 pr-3 text-xs focus:bg-white"
-                />
-              </div>
-            )}
-            <div className="ml-auto flex items-center gap-2">
+            <div className={`ml-auto flex items-center gap-2 ${searchOpen ? "max-sm:flex-1" : ""}`}>
+              {/* Search: a button on the right that opens a field. On phones the field takes the whole bar. */}
+              {SEARCH_HINTS[pathname] && (
+                <div className={`flex items-center ${searchOpen ? "max-sm:min-w-0 max-sm:flex-1" : ""}`}>
+                  <div
+                    aria-hidden={!searchOpen}
+                    className={`overflow-hidden transition-[width,opacity,margin] duration-200 ${searchOpen ? "mr-2 opacity-100 max-sm:min-w-0 max-sm:flex-1 sm:w-64" : "w-0 opacity-0"}`}
+                  >
+                    <input
+                      ref={searchInput}
+                      value={search}
+                      tabIndex={searchOpen ? 0 : -1}
+                      onChange={(e) => setQuery({ path: pathname, text: e.target.value })}
+                      onKeyDown={(e) => e.key === "Escape" && closeSearch()}
+                      placeholder={SEARCH_HINTS[pathname]}
+                      aria-label={SEARCH_HINTS[pathname]}
+                      className="h-10 w-full rounded-xl bg-white/55 px-3 text-xs focus:bg-white"
+                    />
+                  </div>
+                  <button
+                    onClick={() => (searchOpen ? closeSearch() : openSearch())}
+                    aria-expanded={searchOpen}
+                    aria-label={searchOpen ? "Close search" : "Search"}
+                    title={searchOpen ? "Close search" : "Search"}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white"
+                  >
+                    {searchOpen ? <X className="h-4 w-4" strokeWidth={1.75} /> : <Search className="h-4 w-4" strokeWidth={1.75} />}
+                  </button>
+                </div>
+              )}
               {restaurant && (
+                <div className={`contents ${searchOpen ? "max-sm:hidden" : ""}`}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-white/60">
@@ -141,7 +174,10 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
-                    <p className="px-2 py-1.5 text-[11px] text-zinc-500">{email}</p>
+                    <div className="px-2 py-1.5">
+                      {name && <p className="truncate text-xs text-zinc-900">{name}</p>}
+                      <p className="truncate text-[11px] text-zinc-500">{email}</p>
+                    </div>
                     {restaurant?.pages?.includes("profile") && (
                       <DropdownMenuItem asChild className="cursor-pointer rounded-lg text-xs">
                         <Link href="/admin/profile">Profile</Link>
@@ -152,14 +188,17 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                </div>
               )}
-              <ThemeButton theme={theme} onToggle={toggleTheme} />
-              {restaurant && <SoundButton />}
-              {restaurant && restaurant.pages?.includes("orders") && (
-              <Link href="/admin/orders" title="Orders" aria-label="Orders" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white">
-                <Bell className="h-4 w-4" strokeWidth={1.75} />
-              </Link>
-              )}
+              <div className={`contents ${searchOpen ? "max-sm:hidden" : ""}`}>
+                <ThemeButton theme={theme} onToggle={toggleTheme} />
+                {restaurant && <SoundButton />}
+                {restaurant && restaurant.pages?.includes("orders") && (
+                  <Link href="/admin/orders" title="Orders" aria-label="Orders" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white">
+                    <Bell className="h-4 w-4" strokeWidth={1.75} />
+                  </Link>
+                )}
+              </div>
             </div>
           </header>
 

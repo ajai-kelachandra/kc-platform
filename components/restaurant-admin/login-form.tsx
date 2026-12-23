@@ -79,7 +79,7 @@ export function RestaurantLoginForm({ kind }: { kind: "owner" | "staff" }) {
   }
 
   const field =
-    "h-11 w-full rounded-xl border border-transparent bg-white/80 px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900/20 focus:bg-white focus:outline-none focus:ring-4 focus:ring-zinc-900/5"
+    "h-11 w-full rounded-xl border border-transparent bg-white/80 px-3.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none"
   const tab = (active: boolean) =>
     `flex-1 rounded-lg py-2 text-center text-xs font-medium transition ${active ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-900"}`
 

@@ -4,6 +4,8 @@ import type { LucideIcon } from "lucide-react"
 export const PANEL = "rounded-2xl border border-white/70 bg-white/45 p-4"
 export const BUTTON = "flex items-center justify-center gap-1.5 rounded-xl bg-black px-3.5 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
 export const SOFT = "flex items-center justify-center gap-1.5 rounded-xl bg-white/70 px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-white disabled:opacity-50"
+// SOFT on a tinted fill, for buttons that sit on a white panel (a plain class, so dark mode can re-colour it)
+export const SOFT_TINT = SOFT.replace("bg-white/70", "bg-[#ECE9E7]")
 export const FIELD = "w-full h-9 rounded-xl border border-zinc-200 bg-white px-3 text-sm"
 
 // A table that turns into stacked rows on phones: the header hides and each row wraps.

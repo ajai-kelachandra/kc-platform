@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Printer } from "lucide-react"
-import { BUTTON, FIELD, SOFT } from "@/components/restaurant-admin/ui"
+import { BUTTON, FIELD, SOFT, SOFT_TINT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { forgetTables } from "@/lib/tables-feed"
@@ -264,7 +264,7 @@ export function BillDialog({
         )}
 
         <div className="flex gap-2">
-          <button type="button" onClick={() => printBill(restaurantName, tableNumber, bill, METHODS.find((m) => m.id === method)!.label)} className={`${SOFT} !bg-[#ECE9E7]`}>
+          <button type="button" onClick={() => printBill(restaurantName, tableNumber, bill, METHODS.find((m) => m.id === method)!.label)} className={`${SOFT_TINT}`}>
             <Printer className="h-3.5 w-3.5" /> Print bill
           </button>
           <button type="button" disabled={!canPay} onClick={pay} className={`${BUTTON} flex-1`}>

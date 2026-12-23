@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
 import { ImageField } from "@/components/restaurant-admin/image-field"
-import { BUTTON, FIELD, SOFT } from "@/components/restaurant-admin/ui"
+import { BUTTON, FIELD, SOFT, SOFT_TINT } from "@/components/restaurant-admin/ui"
 import { showAlert } from "@/components/ui/app-dialogs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
@@ -83,7 +83,7 @@ export function DishOptions({ dish, onClose, onPhoto }: {
                   </button>
                 </div>
               ))}
-              <button type="button" onClick={() => setOptions({ ...options, variants: [...options.variants, { name: "", extra: "0" }] })} className={`${SOFT} !bg-zinc-100`}>
+              <button type="button" onClick={() => setOptions({ ...options, variants: [...options.variants, { name: "", extra: "0" }] })} className={`${SOFT_TINT}`}>
                 <Plus className="h-3.5 w-3.5" /> Add size
               </button>
             </section>
@@ -116,7 +116,7 @@ export function DishOptions({ dish, onClose, onPhoto }: {
                   </button>
                 </div>
               ))}
-              <button type="button" onClick={() => setOptions({ ...options, groups: [...options.groups, { name: "", min: "0", max: "1", addons: [{ name: "", price: "" }] }] })} className={`${SOFT} !bg-zinc-100`}>
+              <button type="button" onClick={() => setOptions({ ...options, groups: [...options.groups, { name: "", min: "0", max: "1", addons: [{ name: "", price: "" }] }] })} className={`${SOFT_TINT}`}>
                 <Plus className="h-3.5 w-3.5" /> Add group
               </button>
             </section>

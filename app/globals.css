@@ -229,3 +229,23 @@ html[data-admin-theme="dark"] [class~="bg-black"][class~="!text-white"] { backgr
 
 /* The KC and CO logo is black, so it turns white on the dark admin */
 html[data-admin-theme="dark"] .restaurant-admin img[alt="KC and CO"] { filter: brightness(0) invert(1); }
+
+/* Restaurant admin: a thin focus outline instead of the thick default ring */
+body:has(.restaurant-admin) :focus-visible {
+  outline: 1px solid rgba(24, 24, 27, 0.55);
+  outline-offset: 1px;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+}
+html[data-admin-theme="dark"] body:has(.restaurant-admin) :focus-visible {
+  outline-color: rgba(245, 245, 245, 0.6);
+}
+
+/* Restaurant admin: no focus outline or ring at all (replaces the thin one above) */
+body:has(.restaurant-admin) :focus,
+body:has(.restaurant-admin) :focus-visible,
+html[data-admin-theme="dark"] body:has(.restaurant-admin) :focus-visible {
+  outline: none;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+}
