@@ -163,7 +163,25 @@ export default function RestaurantDashboardPage() {
           ) : inPeriod.length === 0 ? (
             empty
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <ul className="divide-y divide-white md:hidden">
+              {inPeriod.slice(0, 8).map((order) => (
+                <li key={order.id} className="space-y-1.5 py-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-zinc-900">Table {order.table}</span>
+                    <span className="tabular-nums text-zinc-900">{formatCurrency(order.total)}</span>
+                  </div>
+                  <p className="text-zinc-600">{order.items.map((i) => `${i.quantity} × ${i.label}`).join(", ")}</p>
+                  <div className="flex items-center justify-between gap-2 text-zinc-500">
+                    <span className={`rounded-md px-2 py-1 text-[11px] capitalize ${STATUS_CHIP[order.status] ?? "bg-white text-zinc-700"}`}>
+                      {order.status.toLowerCase()}
+                    </span>
+                    <span>{new Date(order.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[32rem] text-left text-xs">
                 <thead className="text-zinc-500">
                   <tr className="border-b border-white">
@@ -191,6 +209,7 @@ export default function RestaurantDashboardPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
         </div>

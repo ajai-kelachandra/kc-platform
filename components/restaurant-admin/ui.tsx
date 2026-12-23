@@ -25,13 +25,13 @@ export function PanelTitle({ title, hint, children }: { title: string; hint: str
 
 export function Stats({ items }: { items: { label: string; value: React.ReactNode; icon: LucideIcon }[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+    <dl className="grid grid-cols-4 gap-2 sm:gap-4">
       {items.map((s) => (
-        <div key={s.label} className="flex flex-col">
-          <dt className="order-2 text-[11px] text-zinc-500">{s.label}</dt>
-          <dd className="flex items-center gap-1.5 text-2xl tabular-nums text-zinc-900">
-            <s.icon className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.75} />
-            {s.value}
+        <div key={s.label} className="flex min-w-0 flex-col">
+          <dt className="order-2 truncate text-[10px] text-zinc-500 sm:text-[11px]">{s.label}</dt>
+          <dd className="flex min-w-0 items-center gap-1 text-base tabular-nums text-zinc-900 sm:gap-1.5 sm:text-2xl">
+            <s.icon className="hidden h-3.5 w-3.5 shrink-0 text-zinc-400 min-[420px]:block" strokeWidth={1.75} />
+            <span className="truncate">{s.value}</span>
           </dd>
         </div>
       ))}

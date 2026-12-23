@@ -44,8 +44,8 @@ const tableTotal = (table: Table) =>
 const hasNewOrder = (table: Table) => table.orders.some((o) => o.status === "NEW")
 
 const STYLES = {
-  FREE: { label: "Free", table: "bg-white/50 border-white text-zinc-900 hover:bg-white", chair: "bg-white" },
-  OPEN: { label: "In session", table: "bg-white border-zinc-900 text-zinc-900 shadow-sm", chair: "bg-zinc-900" },
+  FREE: { label: "Free", table: "bg-zinc-200 border-zinc-300 text-zinc-900 hover:bg-zinc-100" },
+  OPEN: { label: "In session", table: "bg-white border-zinc-900 text-zinc-900" },
 }
 // Order board columns, in the order a dish moves through them
 const COLUMNS = [
@@ -69,11 +69,23 @@ function elapsed(openedAt: string) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
-function Chairs({ count, color }: { count: number; color: string }) {
+// Minimal chair: a flat seat with a slim backrest on the outer edge (flipped for the bottom row)
+function Chair({ open, side }: { open: boolean; side: "top" | "bottom" }) {
+  const color = open ? "#27272a" : "#d4d4d8"
   return (
-    <div className="flex justify-center gap-1 h-1.5" aria-hidden="true">
+    <svg viewBox="0 0 28 22" className={`w-full max-w-7 ${side === "bottom" ? "-scale-y-100" : ""}`} aria-hidden="true">
+      <rect x="3" y="1" width="22" height="4" rx="2" fill={color} />
+      <rect x="5" y="7" width="18" height="14" rx="5" fill={color} opacity="0.75" />
+    </svg>
+  )
+}
+
+function Chairs({ count, open, side }: { count: number; open: boolean; side: "top" | "bottom" }) {
+  if (count <= 0) return <div className="h-5" aria-hidden="true" />
+  return (
+    <div className={`flex h-5 justify-evenly px-2 ${side === "top" ? "items-end" : "items-start"}`} aria-hidden="true">
       {Array.from({ length: count }, (_, i) => (
-        <span key={i} className={`h-1.5 w-full max-w-5 rounded-full ${color}`} />
+        <Chair key={i} open={open} side={side} />
       ))}
     </div>
   )
@@ -208,11 +220,6 @@ export default function RestaurantOrdersPage() {
     <div className="space-y-5">
       <RestaurantTopbar title={`Welcome back, ${userName} 👋`} subtitle="Here is what is happening on your floor right now.">
         <DishAvailability />
-        {FILTERS.map((f) => (
-          <button key={f.id} onClick={() => setFilter(f.id)} className={`${SOFT} ${filter === f.id ? "!bg-white text-zinc-900 shadow-sm" : ""}`}>
-            {f.label}
-          </button>
-        ))}
         {canManage && (
           <button onClick={() => setAdding(true)} className={BUTTON}>
             <Plus className="h-3.5 w-3.5" /> Add table
@@ -240,7 +247,7 @@ export default function RestaurantOrdersPage() {
           <section className={PANEL}>
             <PanelTitle title="Tables" hint="Start a session so guests can order from the table's QR code">
               {tables.length > 0 && (
-                <button onClick={() => printTableQrs(restaurant?.restaurant.name ?? "", tables)} className={BUTTON}>
+                <button onClick={() => printTableQrs(restaurant?.restaurant.name ?? "", tables)} className={`${BUTTON} max-md:!hidden`}>
                   <Printer className="h-3.5 w-3.5" /> Print QR codes
                 </button>
               )}
@@ -252,27 +259,63 @@ export default function RestaurantOrdersPage() {
               </p>
             )}
 
-            <div className="grid grid-cols-3 gap-x-4 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
+            <div role="tablist" aria-label="Filter tables" className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  role="tab"
+                  aria-selected={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs transition ${filter === f.id ? "bg-zinc-900 text-white" : "bg-white/60 text-zinc-600 hover:bg-white"}`}
+                >
+                  {f.label}
+                  <span className={`ml-1.5 ${filter === f.id ? "text-white/60" : "text-zinc-400"}`}>{f.id === "ALL" ? tables.length : tables.filter((t) => stateOf(t) === f.id).length}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-zinc-500">
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-zinc-300 bg-zinc-200" /> Free</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border-2 border-zinc-900 bg-white" /> In session</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border-2 border-rose-500 bg-white" /> Needs attention</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 min-[480px]:grid-cols-3 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-5">
               {visible.map((table) => {
                 const style = STYLES[stateOf(table)]
-                const top = Math.ceil(table.seats / 2)
+                const alert = hasNewOrder(table) ? "New order" : calling(table) ? REQUEST_LABEL[calling(table)!] : null
                 return (
-                  <div key={table.id} className="mx-auto w-full max-w-28 space-y-1.5">
-                    <Chairs count={top} color={style.chair} />
-                    <button
-                      onClick={() => setSelectedId(table.id)}
-                      aria-label={`Table ${table.number}, ${style.label}`}
-                      className={`flex h-20 w-full flex-col items-center justify-center rounded-xl border ${style.table}`}
-                    >
-                      <span className="text-lg">{table.number}</span>
-                      <span className={`text-[10px] ${hasNewOrder(table) || calling(table) ? "rounded-md bg-rose-100 px-1.5 text-rose-700" : "text-zinc-500"}`}>
-                        {table.openedAt
-                          ? hasNewOrder(table) ? "New order" : calling(table) ? REQUEST_LABEL[calling(table)!] : formatCurrency(tableTotal(table))
-                          : `${table.seats} seats`}
-                      </span>
-                      {table.openedAt && <span className="text-[10px] text-zinc-400">{elapsed(table.openedAt)}</span>}
-                    </button>
-                    <Chairs count={table.seats - top} color={style.chair} />
+                  <div key={table.id} className="mx-auto flex w-full max-w-36 flex-col gap-2">
+                    <div className="space-y-1">
+                      <Chairs count={Math.ceil(table.seats / 2)} open={!!table.openedAt} side="top" />
+                      <button
+                        onClick={() => setSelectedId(table.id)}
+                        aria-label={`Table ${table.number}, ${style.label}`}
+                        className={`relative flex h-24 w-full flex-col items-center justify-center gap-0.5 rounded-2xl border shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:translate-y-0 ${style.table} ${alert ? "!border-rose-500 ring-4 ring-rose-500/15" : ""}`}
+                      >
+                        {alert && (
+                          <span className="absolute -right-1.5 -top-1.5 flex h-3.5 w-3.5" aria-hidden="true">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                            <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-rose-500" />
+                          </span>
+                        )}
+                        <span className="text-[10px] uppercase tracking-wide text-zinc-400">Table</span>
+                        <span className="text-xl font-semibold leading-none">{table.number}</span>
+                        {table.openedAt ? (
+                          <>
+                            {alert ? (
+                              <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">{alert}</span>
+                            ) : (
+                              <span className="text-[12px] font-semibold tabular-nums">{formatCurrency(tableTotal(table))}</span>
+                            )}
+                            <span className="text-[10px] text-zinc-400">{elapsed(table.openedAt)}</span>
+                          </>
+                        ) : (
+                          <span className="text-[10px] text-zinc-500">{table.seats} seats</span>
+                        )}
+                      </button>
+                      <Chairs count={Math.floor(table.seats / 2)} open={!!table.openedAt} side="bottom" />
+                    </div>
                     {canRunSessions && (
                       <button
                         disabled={table.id in changing}
@@ -286,8 +329,8 @@ export default function RestaurantOrdersPage() {
                               : `Stop the session for table ${table.number}?`
                           if (await showConfirm(message, { danger: unpaid > 0 })) changeSession("stopSession", table.id)
                         }}
-                        className={`w-full rounded-lg py-1 text-[11px] disabled:opacity-50 ${
-                          table.openedAt ? "bg-white/70 text-zinc-600 hover:bg-white" : "bg-black text-white hover:bg-zinc-800"
+                        className={`w-full rounded-lg py-2 text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50 ${
+                          table.openedAt ? "border border-zinc-200 bg-transparent text-zinc-600 hover:bg-white" : "bg-black text-white hover:bg-zinc-800"
                         }`}
                       >
                         {changing[table.id] ? (changing[table.id] === "stopSession" ? "Stopping..." : "Starting...") : table.openedAt ? "Stop session" : "Start session"}
@@ -301,11 +344,11 @@ export default function RestaurantOrdersPage() {
 
           <section>
             <PanelTitle title="Order board" hint="Move each order along as the kitchen works on it" />
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
               {COLUMNS.map((column) => {
                 const orders = liveOrders.filter((o) => column.statuses.includes(o.status))
                 return (
-                  <div key={column.title} className="space-y-2">
+                  <div key={column.title} className="min-w-[85%] shrink-0 snap-start space-y-2 sm:min-w-[60%] md:min-w-0">
                     <h3 className="flex items-center gap-2 rounded-xl bg-white/60 px-3 py-2 text-xs text-zinc-900">
                       {column.title}
                       <span className={`rounded-md px-1.5 text-[10px] ${column.chip}`}>{orders.length}</span>
@@ -339,8 +382,8 @@ export default function RestaurantOrdersPage() {
 
         <section>
           <PanelTitle title="Open bills" hint="Tables currently in session" />
-          <div className="space-y-2">
-            {openTables.length === 0 && <p className={`${PANEL} text-xs text-zinc-500`}>No table is in session.</p>}
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+            {openTables.length === 0 && <p className={`${PANEL} text-xs text-zinc-500 sm:col-span-2 xl:col-span-1`}>No table is in session.</p>}
             {openTables.map((table) => {
               const orders = table.orders.filter((o) => !isVoid(o.status))
               const served = orders.filter((o) => o.status === "SERVED" || o.status === "COMPLETED").length

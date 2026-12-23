@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRestaurant } from "@/components/restaurant-admin/layout/shell"
 import {
   LayoutDashboard,
@@ -20,6 +20,9 @@ import {
   CircleUser,
   PanelLeftClose,
   PanelLeftOpen,
+  Menu,
+  X,
+  ChevronDown,
   type LucideIcon,
 } from "lucide-react"
 
@@ -69,6 +72,22 @@ export function RestaurantSidebar() {
   const role = restaurant?.role
   const pages = restaurant?.pages
   const [isWide, setIsWide] = useState(true)
+  // Small screens: the links open as a mega menu under the header instead of a row of icons
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => setMenuOpen(false), [pathname])
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false)
+    const onClick = (e: MouseEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setMenuOpen(false)
+    document.addEventListener("keydown", onKey)
+    document.addEventListener("mousedown", onClick)
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      document.removeEventListener("mousedown", onClick)
+    }
+  }, [menuOpen])
 
   useEffect(() => {
     setIsWide(localStorage.getItem(STORAGE_KEY) !== "0")
@@ -90,8 +109,53 @@ export function RestaurantSidebar() {
   // Names show beside the icons when open. Small screens keep a row of icons.
   const shape = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isWide ? "md:w-full md:justify-start md:gap-3 md:px-3" : ""}`
 
+  const current = groups.flatMap((g) => g.items).find((i) => pathname.startsWith(i.href))
+
   return (
-    <nav aria-label="Main" className={`flex shrink-0 px-3 pb-2 md:pb-4 md:pl-4 md:pr-2 ${isWide ? "md:w-56" : ""}`}>
+    <>
+    <div ref={menuRef} className="relative shrink-0 px-3 pb-2 md:hidden">
+      <button
+        onClick={() => setMenuOpen((o) => !o)}
+        aria-expanded={menuOpen}
+        aria-controls="mobile-mega-menu"
+        className="flex h-11 w-full items-center gap-3 rounded-xl border border-white/70 bg-white/60 px-3 text-sm text-zinc-900"
+      >
+        {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+        <span className="flex-1 text-left">{current?.title ?? "Menu"}</span>
+        <ChevronDown className={`h-4 w-4 text-zinc-400 transition-transform ${menuOpen ? "rotate-180" : ""}`} />
+      </button>
+      {menuOpen && (
+        <div
+          id="mobile-mega-menu"
+          className="absolute inset-x-3 top-full z-40 mt-1 max-h-[70vh] space-y-4 overflow-y-auto rounded-2xl border border-white/70 bg-[#F6F4F2] p-4 shadow-xl"
+        >
+          {!role && <p className="py-4 text-center text-xs text-zinc-500">Loading menu...</p>}
+          {groups.map((group) => (
+            <div key={group.title}>
+              <p className="mb-2 text-[11px] uppercase tracking-wide text-zinc-500">{group.title}</p>
+              <ul className="grid grid-cols-2 gap-2">
+                {group.items.map((item) => {
+                  const isActive = pathname.startsWith(item.href)
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] ${isActive ? "bg-black text-white" : "bg-white/70 text-zinc-700 active:bg-white"}`}
+                      >
+                        <item.icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        <span className="truncate">{item.title}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+    <nav aria-label="Main" className={`hidden shrink-0 px-3 pb-2 md:flex md:pb-4 md:pl-4 md:pr-2 ${isWide ? "md:w-56" : ""}`}>
       <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto md:flex-col md:gap-0 md:overflow-hidden md:rounded-2xl md:border md:border-white/70 md:bg-white/45 md:p-2">
         <div className="contents md:block md:min-h-0 md:flex-1 md:overflow-y-auto">
           {!role && (
@@ -163,5 +227,6 @@ export function RestaurantSidebar() {
         </div>
       </div>
     </nav>
+    </>
   )
 }

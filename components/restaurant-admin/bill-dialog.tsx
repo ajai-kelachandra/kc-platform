@@ -51,21 +51,46 @@ function makeBill(orders: BillOrder[]) {
 
 type Bill = ReturnType<typeof makeBill>
 
-async function printBill(restaurantName: string, tableNumber: string, bill: Bill) {
+// Bars for the decorative code at the foot of the bill, the same every time for the same table and minute
+function barcodeBars(seed: string) {
+  let h = 2166136261
+  const bars: number[] = []
+  for (let i = 0; bars.length < 46; i++) {
+    h = Math.imul(h ^ (seed.charCodeAt(i % seed.length) + i), 16777619) >>> 0
+    bars.push(1 + (h % 3))
+  }
+  return bars
+}
+
+async function printBill(restaurantName: string, tableNumber: string, bill: Bill, methodLabel: string) {
   const page = window.open("", "_blank")
   if (!page) return showAlert("Allow pop-ups for this site, then try again.", "Could not open the print page")
 
+  const now = new Date()
   const doc = page.document
   doc.title = `Bill, table ${tableNumber}`
   const style = doc.createElement("style")
   style.textContent = `
-    body { font-family: sans-serif; margin: 0 auto; padding: 16px; max-width: 320px; font-size: 13px; }
-    h1 { font-size: 18px; margin: 0; text-align: center; } p.sub { text-align: center; margin: 2px 0 12px; color: #555; }
-    .row { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
-    hr { border: 0; border-top: 1px dashed #999; margin: 10px 0; }
-    .total { font-size: 16px; font-weight: bold; } .thanks { text-align: center; margin-top: 14px; color: #555; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; padding: 12px; font-family: "Trebuchet MS", "Segoe UI", sans-serif; font-size: 13px; color: #2b2b2b; }
+    .bill { max-width: 320px; margin: 0 auto; padding: 22px 18px 20px; background: #f5f1e8; border: 1px solid #ddd6c6; }
+    h1 { margin: 0; text-align: center; font-size: 30px; line-height: 1.05; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: #d9a400; word-break: break-word; }
+    .info { margin: 20px 0 12px; line-height: 1.55; font-size: 14px; }
+    .row { display: flex; justify-content: space-between; gap: 12px; margin: 7px 0; font-size: 14px; }
+    .row span:last-child { white-space: nowrap; }
+    .muted { color: #555; font-size: 13px; }
+    .total { font-size: 15px; font-weight: 700; }
+    hr { border: 0; border-top: 1px dashed #555; margin: 10px 0; }
+    .thanks { text-align: center; margin: 22px 0 10px; font-weight: 700; font-size: 14px; }
+    .code { display: flex; justify-content: center; align-items: stretch; height: 30px; gap: 1px; }
+    .code i { display: block; background: #1a1a1a; }
+    @media print { body { padding: 0; } .bill { border: 0; } }
   `
   doc.head.append(style)
+
+  const sheet = doc.createElement("div")
+  sheet.className = "bill"
+  doc.body.append(sheet)
 
   // Text is added as text, never as HTML, so a dish name cannot change the page
   const row = (left: string, right: string, className = "row") => {
@@ -76,24 +101,57 @@ async function printBill(restaurantName: string, tableNumber: string, bill: Bill
     a.textContent = left
     b.textContent = right
     el.append(a, b)
-    doc.body.append(el)
+    sheet.append(el)
   }
   const line = (tag: string, text: string, className = "") => {
     const el = doc.createElement(tag)
     el.textContent = text
     if (className) el.className = className
-    doc.body.append(el)
+    sheet.append(el)
+    return el
   }
+  const rule = () => sheet.append(doc.createElement("hr"))
 
   line("h1", restaurantName)
-  line("p", `Table ${tableNumber}, ${new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`, "sub")
-  for (const l of bill.lines) row(`${l.quantity} × ${l.name}`, formatCurrency(l.total))
-  doc.body.append(doc.createElement("hr"))
-  row("Dishes", formatCurrency(bill.subtotal))
-  if (bill.tax > 0) row("Tax", formatCurrency(bill.tax))
-  if (bill.serviceCharge > 0) row("Service charge", formatCurrency(bill.serviceCharge))
+
+  const info = doc.createElement("div")
+  info.className = "info"
+  for (const text of [
+    `Date: ${now.toLocaleDateString("en-GB")}`,
+    `Day: ${now.toLocaleDateString("en-US", { weekday: "long" })}`,
+    `Table: ${tableNumber}`,
+    `Time: ${now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`,
+  ]) {
+    const p = doc.createElement("div")
+    p.textContent = text
+    info.append(p)
+  }
+  sheet.append(info)
+
+  rule()
+  for (const l of bill.lines) row(l.quantity > 1 ? `${l.name} × ${l.quantity}` : l.name, formatCurrency(l.total))
+  rule()
+  if (bill.tax > 0 || bill.serviceCharge > 0) {
+    row("Dishes", formatCurrency(bill.subtotal), "row muted")
+    if (bill.tax > 0) row("Tax", formatCurrency(bill.tax), "row muted")
+    if (bill.serviceCharge > 0) row("Service charge", formatCurrency(bill.serviceCharge), "row muted")
+  }
   row("Total", formatCurrency(bill.total), "row total")
-  line("p", "Thank you. Please visit again.", "thanks")
+  rule()
+  row("Mode of Payment", methodLabel)
+  rule()
+  line("p", "Thank You!", "thanks")
+
+  const code = doc.createElement("div")
+  code.className = "code"
+  barcodeBars(`${tableNumber}${now.toISOString().slice(0, 16)}`).forEach((width, i) => {
+    const bar = doc.createElement("i")
+    bar.style.width = `${width}px`
+    bar.style.marginRight = `${i % 2 ? 2 : 1}px`
+    code.append(bar)
+  })
+  sheet.append(code)
+
   page.focus()
   page.print()
 }
@@ -206,7 +264,7 @@ export function BillDialog({
         )}
 
         <div className="flex gap-2">
-          <button type="button" onClick={() => printBill(restaurantName, tableNumber, bill)} className={`${SOFT} !bg-[#ECE9E7]`}>
+          <button type="button" onClick={() => printBill(restaurantName, tableNumber, bill, METHODS.find((m) => m.id === method)!.label)} className={`${SOFT} !bg-[#ECE9E7]`}>
             <Printer className="h-3.5 w-3.5" /> Print bill
           </button>
           <button type="button" disabled={!canPay} onClick={pay} className={`${BUTTON} flex-1`}>
