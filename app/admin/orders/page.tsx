@@ -71,7 +71,7 @@ function elapsed(openedAt: string) {
 
 // Minimal chair: a flat seat with a slim backrest on the outer edge (flipped for the bottom row)
 function Chair({ open, side }: { open: boolean; side: "top" | "bottom" }) {
-  const color = open ? "#27272a" : "#d4d4d8"
+  const color = open ? "var(--chair-open)" : "var(--chair-free)"
   return (
     <svg viewBox="0 0 28 22" className={`w-full max-w-7 ${side === "bottom" ? "-scale-y-100" : ""}`} aria-hidden="true">
       <rect x="3" y="1" width="22" height="4" rx="2" fill={color} />
@@ -246,7 +246,7 @@ export default function RestaurantOrdersPage() {
       {/* Wide screens: the figures lead. Phones: the tables lead and the figures follow them. */}
       <div className="max-md:hidden">{stats}</div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-5">
           <section className={PANEL}>
             <PanelTitle title="Tables" hint="Start a session so guests can order from the table's QR code">

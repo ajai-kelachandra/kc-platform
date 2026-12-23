@@ -8,6 +8,8 @@ import { RestaurantSidebar } from "@/components/restaurant-admin/layout/sidebar"
 import { OrderAlerts } from "@/components/restaurant-admin/order-alerts"
 import { SoldOutStrip } from "@/components/restaurant-admin/sold-out-strip"
 import { SoundButton } from "@/components/restaurant-admin/sound-button"
+import { ThemeButton } from "@/components/restaurant-admin/theme-button"
+import { useAdminTheme } from "@/lib/admin-theme"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { createClient } from "@/lib/supabase/client"
@@ -54,6 +56,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
   const search = query.path === pathname ? query.text : ""
 
   useScrollbarOnScroll()
+  const { theme, toggle: toggleTheme } = useAdminTheme()
 
   useEffect(() => {
     if (isLogin) return
@@ -102,7 +105,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
       <SearchContext.Provider value={search}>
         <div className="restaurant-admin flex h-screen flex-col overflow-hidden bg-[#ECE9E7]">
           <header className="flex shrink-0 items-center gap-3 px-3 py-3 md:px-4">
-            <Link href={restaurant?.pages ? homeHref(restaurant.pages) : "/admin/orders"} className="flex w-40 shrink-0 items-center gap-2 text-base font-semibold text-zinc-900 md:w-52">
+            <Link href={restaurant?.pages ? homeHref(restaurant.pages) : "/admin/orders"} className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-zinc-900 sm:w-40 sm:flex-none sm:shrink-0 md:w-52">
               {/* <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black text-[11px] text-white">
                 {name.slice(0, 2).toUpperCase()}
               </span> */}
@@ -150,6 +153,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              <ThemeButton theme={theme} onToggle={toggleTheme} />
               {restaurant && <SoundButton />}
               {restaurant && restaurant.pages?.includes("orders") && (
               <Link href="/admin/orders" title="Orders" aria-label="Orders" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white">

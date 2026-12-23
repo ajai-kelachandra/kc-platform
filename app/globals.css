@@ -92,3 +92,137 @@ body:has(.restaurant-admin, .super-admin) .is-scrolling::-webkit-scrollbar-thumb
 @keyframes step-appear {
   from { opacity: 0; }
 }
+
+/* ---------------------------------------------------------------------------
+   Restaurant admin: dark mode.
+   Set by the sun/moon button (html[data-admin-theme="dark"]). Page #0a0a0a, panels #171717.
+   The pages use fixed light colours, so this layer re-maps them. It is not layered on purpose,
+   so it wins over the utility classes. Attribute selectors keep the class names unescaped.
+   --------------------------------------------------------------------------- */
+:root {
+  --chart-peak: #18181b;
+  --chart-bar: #d4d4d8;
+  --chart-grid: #e4e4e7;
+  --chart-cursor: rgba(255, 255, 255, 0.6);
+  --tip-bg: #ffffff;
+  --tip-fg: #18181b;
+  --chair-free: #d4d4d8;
+  --chair-open: #27272a;
+}
+
+html[data-admin-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #f5f5f5;
+  --chart-peak: #f5f5f5;
+  --chart-bar: #3f3f46;
+  --chart-grid: #262626;
+  --chart-cursor: rgba(255, 255, 255, 0.06);
+  --tip-bg: #262626;
+  --tip-fg: #f5f5f5;
+  --chair-free: #3a3a3a;
+  --chair-open: #e5e5e5;
+}
+
+/* Page and panels */
+html[data-admin-theme="dark"] [class~="bg-[#ECE9E7]"],
+html[data-admin-theme="dark"] [class~="bg-[#E9E4DF]"] { background-color: #262626; }
+html[data-admin-theme="dark"] .restaurant-admin[class~="bg-[#ECE9E7]"] { background-color: #0a0a0a; }
+html[data-admin-theme="dark"] [class~="bg-[#F6F4F2]"] { background-color: #171717; }
+
+html[data-admin-theme="dark"] [class~="bg-white/45"],
+html[data-admin-theme="dark"] [class~="bg-white/50"],
+html[data-admin-theme="dark"] [role="dialog"][class~="bg-white"],
+html[data-admin-theme="dark"] [role="menu"][class~="bg-white"] { background-color: #171717; }
+html[data-admin-theme="dark"] [class~="bg-white/30"] { background-color: #121212; }
+
+/* Chips, inputs, tracks and small tiles sit one step lighter than the panel */
+html[data-admin-theme="dark"] [class~="bg-white"],
+html[data-admin-theme="dark"] [class~="bg-white/55"],
+html[data-admin-theme="dark"] [class~="bg-white/60"],
+html[data-admin-theme="dark"] [class~="bg-white/70"],
+html[data-admin-theme="dark"] [class~="bg-white/80"],
+html[data-admin-theme="dark"] [class~="bg-white/95"],
+html[data-admin-theme="dark"] [class~="bg-zinc-50"],
+html[data-admin-theme="dark"] [class~="bg-zinc-50/50"],
+html[data-admin-theme="dark"] [class~="bg-zinc-100"] { background-color: #262626; }
+html[data-admin-theme="dark"] [role="dialog"][class~="bg-white"],
+html[data-admin-theme="dark"] [role="menu"][class~="bg-white"] { background-color: #171717; }
+html[data-admin-theme="dark"] [class~="bg-zinc-200"] { background-color: #2c2c2c; }
+html[data-admin-theme="dark"] [class~="bg-zinc-300"] { background-color: #3f3f46; }
+
+html[data-admin-theme="dark"] [class~="hover:bg-white"]:hover,
+html[data-admin-theme="dark"] [class~="hover:bg-white/60"]:hover,
+html[data-admin-theme="dark"] [class~="hover:bg-zinc-100"]:hover,
+html[data-admin-theme="dark"] [class~="hover:bg-zinc-50"]:hover,
+html[data-admin-theme="dark"] [class~="focus:bg-white"]:focus,
+html[data-admin-theme="dark"] [class~="focus:bg-zinc-100"]:focus,
+html[data-admin-theme="dark"] [class~="active:bg-white"]:active { background-color: #303030; }
+
+/* Borders and dividers */
+html[data-admin-theme="dark"] [class~="border-white/70"],
+html[data-admin-theme="dark"] [class~="border-white"],
+html[data-admin-theme="dark"] [class~="border-zinc-100"],
+html[data-admin-theme="dark"] [class~="border-[#F4F2F0]"] { border-color: #262626; }
+html[data-admin-theme="dark"] [class~="border-zinc-200"],
+html[data-admin-theme="dark"] [class~="border-zinc-200/80"] { border-color: #2e2e2e; }
+html[data-admin-theme="dark"] [class~="border-zinc-300"] { border-color: #3a3a3a; }
+html[data-admin-theme="dark"] [class~="border-zinc-900"] { border-color: #e5e5e5; }
+html[data-admin-theme="dark"] [class~="divide-white"] > :not(:last-child) { border-color: #262626; }
+html[data-admin-theme="dark"] [class~="divide-zinc-100"] > :not(:last-child) { border-color: #262626; }
+
+/* Text */
+html[data-admin-theme="dark"] [class~="text-zinc-900"],
+html[data-admin-theme="dark"] [class~="text-zinc-950"],
+html[data-admin-theme="dark"] [class~="text-black"],
+html[data-admin-theme="dark"] [class~="focus:text-zinc-900"]:focus { color: #f5f5f5; }
+html[data-admin-theme="dark"] [class~="text-zinc-800"] { color: #e5e5e5; }
+html[data-admin-theme="dark"] [class~="text-zinc-700"] { color: #d4d4d4; }
+html[data-admin-theme="dark"] [class~="text-zinc-600"] { color: #a8a8a8; }
+html[data-admin-theme="dark"] [class~="text-zinc-500"] { color: #8f8f8f; }
+html[data-admin-theme="dark"] [class~="text-zinc-400"],
+html[data-admin-theme="dark"] [class~="text-zinc-300"] { color: #6b6b6b; }
+
+/* Solid dark buttons and tiles turn light, with dark text on them */
+html[data-admin-theme="dark"] [class~="bg-black"],
+html[data-admin-theme="dark"] [class~="!bg-black"],
+html[data-admin-theme="dark"] [class~="bg-zinc-900"],
+html[data-admin-theme="dark"] [class~="bg-zinc-800"] { background-color: #f5f5f5; }
+html[data-admin-theme="dark"] [class~="bg-zinc-800"] { background-color: #d4d4d4; }
+html[data-admin-theme="dark"] [class~="hover:bg-zinc-800"]:hover { background-color: #d4d4d4; }
+html[data-admin-theme="dark"] [class~="bg-black"][class~="text-white"],
+html[data-admin-theme="dark"] [class~="!bg-black"][class~="!text-white"],
+html[data-admin-theme="dark"] [class~="bg-zinc-900"][class~="text-white"] { color: #0a0a0a; }
+html[data-admin-theme="dark"] [class~="bg-black"] [class~="text-white/60"],
+html[data-admin-theme="dark"] [class~="bg-zinc-900"] [class~="text-white/60"] { color: rgba(10, 10, 10, 0.5); }
+html[data-admin-theme="dark"] [role="switch"][class~="bg-zinc-900"] { background-color: #8a8a8a; }
+html[data-admin-theme="dark"] [role="switch"] > span { background-color: #f5f5f5; }
+
+/* Status colours keep their meaning, softened for a dark page */
+html[data-admin-theme="dark"] [class~="bg-rose-100"],
+html[data-admin-theme="dark"] [class~="bg-red-100"] { background-color: rgba(244, 63, 94, 0.16); }
+html[data-admin-theme="dark"] [class~="bg-amber-100"],
+html[data-admin-theme="dark"] [class~="bg-amber-50"],
+html[data-admin-theme="dark"] [class~="bg-amber-100/70"] { background-color: rgba(245, 158, 11, 0.16); }
+html[data-admin-theme="dark"] [class~="bg-emerald-100"] { background-color: rgba(16, 185, 129, 0.16); }
+html[data-admin-theme="dark"] [class~="text-rose-700"],
+html[data-admin-theme="dark"] [class~="text-red-700"] { color: #fda4af; }
+html[data-admin-theme="dark"] [class~="text-amber-700"],
+html[data-admin-theme="dark"] [class~="text-amber-800"],
+html[data-admin-theme="dark"] [class~="text-amber-900"] { color: #fcd34d; }
+html[data-admin-theme="dark"] [class~="text-emerald-700"] { color: #6ee7b7; }
+
+/* Photos keep their own colours; the card over a photo stays dark with white text */
+html[data-admin-theme="dark"] img { filter: brightness(0.92); }
+
+/* Classes that only apply from a certain width: the attribute selectors above cannot see the width */
+@media (min-width: 48rem) {
+  html[data-admin-theme="dark"] [class~="md:bg-white/45"] { background-color: #171717; }
+  html[data-admin-theme="dark"] [class~="md:border-white/70"] { border-color: #262626; }
+}
+@media (min-width: 40rem) {
+  html[data-admin-theme="dark"] [class~="sm:bg-transparent"] { background-color: transparent; }
+  html[data-admin-theme="dark"] [class~="sm:border-0"] { border-width: 0; }
+}
+/* The active menu item keeps white text (it is marked important), so its pill becomes a raised dark grey */
+html[data-admin-theme="dark"] [class~="bg-black"][class~="!text-white"] { background-color: #2e2e2e; }

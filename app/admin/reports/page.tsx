@@ -129,16 +129,17 @@ export default function RestaurantReportsPage() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={report.days} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                    <CartesianGrid vertical={false} stroke="#ffffff" />
+                    <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                     <XAxis dataKey="date" tickFormatter={shortDate} tickLine={false} axisLine={false} fontSize={10} stroke="#71717a" />
                     <YAxis tickFormatter={(v: number) => formatCurrency(v)} width={64} tickLine={false} axisLine={false} fontSize={10} stroke="#71717a" />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.6)" }}
+                      cursor={{ fill: "var(--chart-cursor)" }}
                       labelFormatter={(v) => shortDate(String(v))}
                       formatter={(v) => [formatCurrency(Number(v)), "Order value"]}
-                      contentStyle={{ borderRadius: 12, border: "none", fontSize: 12 }}
+                      contentStyle={{ borderRadius: 12, border: "none", fontSize: 12, background: "var(--tip-bg)", color: "var(--tip-fg)" }}
+                      itemStyle={{ color: "var(--tip-fg)" }}
                     />
-                    <Bar dataKey="total" fill="#18181b" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                    <Bar dataKey="total" fill="var(--chart-peak)" radius={[4, 4, 0, 0]} maxBarSize={28} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

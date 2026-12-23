@@ -199,7 +199,7 @@ export default function RestaurantDashboardPage() {
         ]}
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-5">
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_15rem]">
         <section className={PANEL}>
@@ -218,18 +218,19 @@ export default function RestaurantDashboardPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                  <CartesianGrid vertical={false} stroke="#e4e4e7" strokeDasharray="3 4" />
+                  <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
                   <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={10} stroke="#71717a" />
                   <YAxis tickLine={false} axisLine={false} fontSize={10} stroke="#71717a" width={56} tickFormatter={(v: number) => formatCurrency(v)} />
                   <Tooltip
-                    cursor={{ fill: "rgba(255,255,255,0.6)" }}
+                    cursor={{ fill: "var(--chart-cursor)" }}
                     formatter={(v) => [formatCurrency(Number(v)), "Sales"]}
-                    contentStyle={{ borderRadius: 12, border: "none", fontSize: 12, boxShadow: "0 4px 16px rgba(0,0,0,0.08)" }}
+                    contentStyle={{ borderRadius: 12, border: "none", fontSize: 12, boxShadow: "0 4px 16px rgba(0,0,0,0.08)", background: "var(--tip-bg)", color: "var(--tip-fg)" }}
+                    itemStyle={{ color: "var(--tip-fg)" }}
                   />
                   {/* The strongest bar is dark; the rest stay quiet so it reads at a glance */}
                   <Bar dataKey="sales" radius={[8, 8, 2, 2]} maxBarSize={32}>
                     {series.map((point) => (
-                      <Cell key={point.label} fill={point === peak ? "#18181b" : "#d4d4d8"} />
+                      <Cell key={point.label} fill={point === peak ? "var(--chart-peak)" : "var(--chart-bar)"} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -359,7 +360,7 @@ export default function RestaurantDashboardPage() {
           ) : (
             <div className="space-y-3">
               {/* The best seller gets the big photo */}
-              <div className="relative h-36 overflow-hidden rounded-2xl bg-zinc-900 text-white">
+              <div className="relative h-36 overflow-hidden rounded-2xl bg-neutral-900 text-white">
                 <img src={topDishes[0][1].image ?? DISH_PLACEHOLDER} alt="" className="absolute inset-0 h-full w-full bg-white object-cover" />
                 <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-3">
