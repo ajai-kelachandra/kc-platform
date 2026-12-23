@@ -44,8 +44,6 @@ export function OrderAlerts({ role }: { role: string }) {
   const [orders, setOrders] = useState<NewOrder[]>([])
   const [isSaving, setIsSaving] = useState(false)
   const [requests, setRequests] = useState<Request[]>([])
-  // Closing the box only puts a cleaning request off for two minutes, until it is marked done
-  const snoozed = useRef(new Map<string, number>())
   const [manualAccept, setManualAccept] = useState(false)
   // Sounds once for each thing that appears in the box
   const sounded = useRef(new Set<string>())
@@ -63,7 +61,7 @@ export function OrderAlerts({ role }: { role: string }) {
         if (!ok || !body) return
         const seen = readSeen()
         setManualAccept(body.manualAccept)
-        setRequests(((body.requests ?? []) as Request[]).filter((r) => (snoozed.current.get(r.id) ?? 0) < Date.now()))
+        setRequests((body.requests ?? []) as Request[])
         setOrders(
           (body.data as { number: string; orders: Order[] }[]).flatMap((t) =>
             t.orders.filter((o) => o.status === "NEW" && !seen.includes(o.id)).map((o) => ({ ...o, table: t.number }))
@@ -83,14 +81,8 @@ export function OrderAlerts({ role }: { role: string }) {
     setOrders((current) => current.filter((o) => !ids.includes(o.id)))
   }
 
-  const close = () => {
-    dismiss(orders.map((o) => o.id))
-    requests.forEach((r) => {
-      snoozed.current.set(r.id, Date.now() + 2 * 60 * 1000)
-      sounded.current.delete(r.id) // Sounds again when it comes back
-    })
-    setRequests([])
-  }
+  // Guest requests have no Close: they stay until staff press Done. Closing only puts the new orders away.
+  const close = () => dismiss(orders.map((o) => o.id))
 
   const cleaned = async (id: string) => {
     setIsSaving(true)
@@ -120,7 +112,11 @@ export function OrderAlerts({ role }: { role: string }) {
 
   return (
     <Dialog open={orders.length > 0 || requests.length > 0} onOpenChange={close}>
-      <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-6 border-zinc-100">
+      <DialogContent
+        showClose={orders.length > 0}
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => orders.length === 0 && e.preventDefault()}
+        className="sm:max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-6 border-zinc-100">
         <DialogHeader>
           <DialogTitle className="text-sm font-bold text-zinc-900">
             {orders.length === 0
@@ -154,12 +150,14 @@ export function OrderAlerts({ role }: { role: string }) {
             )}
           </div>
         ))}
-        <button
-          onClick={close}
-          className="rounded-lg border border-zinc-200 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
-        >
-          Close
-        </button>
+        {orders.length > 0 && (
+          <button
+            onClick={close}
+            className="rounded-lg border border-zinc-200 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
+          >
+            Close
+          </button>
+        )}
       </DialogContent>
     </Dialog>
   )

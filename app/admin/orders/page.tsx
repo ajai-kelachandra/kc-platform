@@ -450,6 +450,24 @@ export default function RestaurantOrdersPage() {
                   {selected.seats} seats · {selected.openedAt ? `In session for ${elapsed(selected.openedAt)}` : "Free"}
                 </DialogDescription>
               </DialogHeader>
+              {requests.some((r) => r.table === selected.number) && (
+                <div className="space-y-2">
+                  {requests
+                    .filter((r) => r.table === selected.number)
+                    .map((request) => (
+                      <div key={request.id} className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 p-3 text-xs text-zinc-900">
+                        <span className="font-bold">{REQUEST_LABEL[request.kind] ?? "Needs help"}</span>
+                        <button
+                          disabled={isSaving}
+                          onClick={() => send({ action: "doneRequest", requestId: request.id })}
+                          className="rounded-lg bg-black px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
               {selected.openedAt ? (
                 <div className="space-y-3">
                   <TableOrderList
