@@ -3,11 +3,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Bell, ChevronDown, Search, X } from "lucide-react"
+import { Bell, ChevronDown, Moon, Search, Sun, Volume2, VolumeX, X } from "lucide-react"
 import { RestaurantSidebar } from "@/components/restaurant-admin/layout/sidebar"
 import { OrderAlerts } from "@/components/restaurant-admin/order-alerts"
 import { SoldOutStrip } from "@/components/restaurant-admin/sold-out-strip"
-import { SoundButton } from "@/components/restaurant-admin/sound-button"
+import { SoundButton, useAlertSound } from "@/components/restaurant-admin/sound-button"
 import { ThemeButton } from "@/components/restaurant-admin/theme-button"
 import { useAdminTheme } from "@/lib/admin-theme"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -71,6 +71,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
 
   useScrollbarOnScroll()
   const { theme, toggle: toggleTheme } = useAdminTheme()
+  const sound = useAlertSound()
 
   useEffect(() => {
     if (isLogin) return
@@ -156,11 +157,23 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                   </button>
                 </div>
               )}
+              <div className={`contents ${searchOpen ? "max-sm:hidden" : ""}`}>
+                {/* On small screens these two are in the profile menu instead */}
+                <div className="hidden md:contents">
+                  <ThemeButton theme={theme} onToggle={toggleTheme} />
+                  {restaurant && <SoundButton on={sound.on} onToggle={sound.toggle} />}
+                </div>
+                {restaurant && restaurant.pages?.includes("orders") && (
+                  <Link href="/admin/orders" title="Orders" aria-label="Orders" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white">
+                    <Bell className="h-4 w-4" strokeWidth={1.75} />
+                  </Link>
+                )}
+              </div>
               {restaurant && (
                 <div className={`contents ${searchOpen ? "max-sm:hidden" : ""}`}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-white/60">
+                    <button className="flex items-center gap-2 rounded-xl py-1 hover:bg-white/60 md:px-2">
                       <Avatar className="h-9 w-9 rounded-xl">
                         <AvatarFallback className="rounded-xl bg-white text-xs font-semibold text-zinc-900">
                           {userName.slice(0, 2).toUpperCase()}
@@ -170,7 +183,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                         <span className="block text-xs text-zinc-900">{userName}</span>
                         <span className="block text-[10px] text-zinc-500">{role}</span>
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                      <ChevronDown className="hidden h-3.5 w-3.5 text-zinc-400 md:block" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
@@ -183,6 +196,14 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                         <Link href="/admin/profile">Profile</Link>
                       </DropdownMenuItem>
                     )}
+                    <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer rounded-lg text-xs md:hidden">
+                      {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                      {theme === "dark" ? "Light mode" : "Dark mode"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={sound.toggle} className="cursor-pointer rounded-lg text-xs md:hidden">
+                      {sound.on ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 text-red-600" />}
+                      {sound.on ? "Turn sound off" : "Turn sound on"}
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={signOut} className="cursor-pointer rounded-lg text-xs text-red-600">
                       Sign out
                     </DropdownMenuItem>
@@ -190,15 +211,6 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
                 </DropdownMenu>
                 </div>
               )}
-              <div className={`contents ${searchOpen ? "max-sm:hidden" : ""}`}>
-                <ThemeButton theme={theme} onToggle={toggleTheme} />
-                {restaurant && <SoundButton />}
-                {restaurant && restaurant.pages?.includes("orders") && (
-                  <Link href="/admin/orders" title="Orders" aria-label="Orders" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 text-zinc-700 hover:bg-white">
-                    <Bell className="h-4 w-4" strokeWidth={1.75} />
-                  </Link>
-                )}
-              </div>
             </div>
           </header>
 

@@ -4,8 +4,8 @@ import { OrderMenu } from "@/components/customer/order-menu"
 
 export const metadata: Metadata = { title: "Order from your table", robots: { index: false } }
 
-// Phone browser bar matches the dark menu header; "cover" lets the bottom bar sit above the iPhone home line
-export const viewport: Viewport = { themeColor: "#111113", viewportFit: "cover" }
+// Phone browser bar matches the light menu background; "cover" lets the bottom bar sit above the iPhone home line
+export const viewport: Viewport = { themeColor: "#F8F8F8", viewportFit: "cover" }
 
 async function Menu({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params

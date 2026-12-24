@@ -102,7 +102,7 @@ export function DishChooser({ dish, onAdd, onClose }: { dish: Dish; onAdd: (choi
             onAdd(choice)
             onClose()
           }}
-          className="sticky bottom-0 h-14 w-full rounded-2xl bg-[#111113] text-xs font-bold text-white disabled:opacity-50"
+          className="sticky bottom-0 h-14 w-full rounded-2xl bg-[#1E4D3E] text-xs font-bold text-white disabled:opacity-50"
         >
           {chosen ? `Add · ${formatCurrency(chosen.price)}` : "Choose the required options"}
         </button>

@@ -147,7 +147,7 @@ export function OrderMenu({ token }: { token: string }) {
 
   if (!menu) {
     return (
-      <p className="min-h-screen bg-[#ECE9E7] p-10 text-center text-xs text-zinc-600" role="status">
+      <p className="min-h-screen bg-[#F8F8F8] p-10 text-center text-xs text-zinc-600" role="status">
         {error ?? "Loading the menu..."}
       </p>
     )
@@ -283,27 +283,27 @@ export function OrderMenu({ token }: { token: string }) {
   const card = (item: Dish) => {
     const inCart = lines.filter((l) => l.id === item.id).reduce((sum, l) => sum + l.quantity, 0)
     return (
-      <article key={item.id} className={`flex flex-col min-w-0 rounded-2xl border border-black/5 bg-white p-1.5 shadow-[0_10px_24px_-18px_rgba(0,0,0,0.45)] ${asRows ? "w-28 shrink-0 snap-start" : ""}`}>
+      <article key={item.id} className={`flex flex-col min-w-0 rounded-3xl bg-white p-2 shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)] ${asRows ? "w-40 shrink-0 snap-start" : ""}`}>
         <div className="relative">
           <button onClick={() => setViewing(item)} aria-label={`Details of ${item.name}`} className="block w-full">
-          <img src={item.image ?? DISH_PLACEHOLDER} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-xl bg-white object-cover" />
+          <img src={item.image ?? DISH_PLACEHOLDER} alt="" loading="lazy" className="aspect-square w-full rounded-2xl bg-white object-cover" />
           </button>
           {canOrder && !hasOptions(item) && inCart > 0 && (
             <div className="absolute inset-x-0 bottom-1 flex justify-center px-1">{stepper({ id: item.id, variantId: null, addonIds: [] }, inCart, item.name)}</div>
           )}
         </div>
-        <h3 className="mt-1 text-[11px] font-bold text-zinc-900">
+        <h3 className="mt-2 px-1 text-sm font-semibold text-zinc-900">
           <button onClick={() => setViewing(item)} className="block w-full truncate text-left">
             {item.veg && vegMark}
             {item.name}
           </button>
         </h3>
-        <div className="mt-auto flex h-7 items-center justify-between gap-1">
-          <p className="text-[11px] font-bold tabular-nums text-zinc-900">{formatCurrency(Number(item.price))}</p>
+        <div className="mt-auto flex h-10 items-center justify-between gap-1 pl-1">
+          <p className="text-sm font-bold tabular-nums text-zinc-900">{formatCurrency(Number(item.price))}</p>
           {!canOrder ? null : !hasOptions(item) && inCart > 0 ? null : (
-            <button onClick={() => add(item)} aria-label={`Add ${item.name}`} className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#111113] text-white">
-              <ShoppingCart className="h-3.5 w-3.5" />
-              {inCart > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C8A96A] px-1 text-[10px] font-bold text-[#111113]">{inCart}</span>}
+            <button onClick={() => add(item)} aria-label={`Add ${item.name}`} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1E4D3E] text-white">
+              <Plus className="h-5 w-5" />
+              {inCart > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-bold text-white">{inCart}</span>}
             </button>
           )}
         </div>
@@ -312,28 +312,33 @@ export function OrderMenu({ token }: { token: string }) {
   }
 
   const tabs = [
-    { label: "Home", icon: Home, onClick: goHome, active: view === "menu" && !cartOpen, badge: 0 },
+    { label: "Home", icon: Home, onClick: goHome, active: view === "menu", badge: 0 },
     { label: "Search", icon: Search, onClick: goSearch, active: false, badge: 0 },
-    { label: "Cart", icon: ShoppingCart, onClick: () => setCartOpen(true), active: cartOpen, badge: dishCount },
     { label: "Orders", icon: ClipboardList, onClick: () => { setView("orders"); window.scrollTo({ top: 0 }) }, active: view === "orders", badge: menu.orders.length },
   ]
 
   return (
-    <div className="min-h-screen bg-[#F6F5F2]">
-      <main className="mx-auto w-full max-w-md pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
-        <header className="rounded-b-3xl bg-[#111113] px-3 pb-3 pt-3 text-white">
+    <div className="min-h-screen bg-[#F8F8F8]">
+      <main className={`mx-auto w-full max-w-md ${dishCount > 0 ? "pb-[calc(10rem+env(safe-area-inset-bottom))]" : "pb-[calc(6rem+env(safe-area-inset-bottom))]"}`}>
+        <header className="px-4 pt-4 text-zinc-900">
           <div className="flex items-center gap-3">
-            {menu.info?.logo && <img src={menu.info.logo} alt="" className="h-11 w-11 shrink-0 rounded-xl bg-white object-cover" />}
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-xl font-bold leading-tight">{menu.restaurant}</h1>
-              <p className="truncate text-[11px] text-white/85">
-                {menu.info?.description || (today && (today.closed ? "Closed today" : `Open today ${today.open} to ${today.close}`))}
-              </p>
+              <p className="text-[11px] text-zinc-500">Ordering to</p>
+              <p className="truncate text-base font-bold leading-tight">Table {menu.table}</p>
             </div>
-            <p className="shrink-0 rounded-full border border-[#C8A96A]/60 px-3 py-1.5 text-xs font-semibold text-[#E3CB96]">Table {menu.table}</p>
           </div>
           {view === "menu" && (
-            <div className="mt-2.5 flex h-10 items-center gap-2 rounded-xl bg-white pl-3 pr-1.5">
+            <>
+              <h1 className="mt-4 break-words text-[1.75rem] font-bold leading-[1.15] tracking-tight">
+                {menu.restaurant},<span className="block text-[#1E4D3E]">served to your table.</span>
+              </h1>
+              <p className="mt-1.5 line-clamp-2 text-xs text-zinc-500">
+                {menu.info?.description || (today && (today.closed ? "Closed today" : `Open today ${today.open} to ${today.close}`))}
+              </p>
+            </>
+          )}
+          {view === "menu" && (
+            <div className="mt-4 flex h-14 items-center gap-3 rounded-full bg-white pl-5 pr-2 shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)]">
               <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-zinc-500" />
               <input
                 ref={searchBox}
@@ -348,7 +353,7 @@ export function OrderMenu({ token }: { token: string }) {
                 <button
                   onClick={() => setVegOnly(!vegOnly)}
                   aria-pressed={vegOnly}
-                  className={`h-8 shrink-0 rounded-xl px-3 text-[11px] font-bold ${vegOnly ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-700"}`}
+                  className={`h-10 shrink-0 rounded-full px-4 text-[11px] font-bold ${vegOnly ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-700"}`}
                 >
                   Veg only
                 </button>
@@ -367,15 +372,15 @@ export function OrderMenu({ token }: { token: string }) {
         {!menu.open && menu.accepting !== false && <p className={notice}>To order, please ask the staff to start your table. You can look at the menu now.</p>}
 
         {menu.open && helpButtons.length > 0 && (
-          <div className="mx-3 mt-2.5 grid gap-2" style={{ gridTemplateColumns: `repeat(${helpButtons.length}, minmax(0, 1fr))` }}>
+          <div className="mx-4 mt-4 grid gap-3" style={{ gridTemplateColumns: `repeat(${helpButtons.length}, minmax(0, 1fr))` }}>
             {helpButtons.map((b) => (
               <button
                 key={b.kind}
                 onClick={() => askForHelp(b.kind)}
                 disabled={b.waiting}
-                className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-black/10 bg-white px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-zinc-900 disabled:text-[#8A6D32]"
+                className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-2.5 text-center text-[11px] font-semibold leading-tight shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)] text-zinc-900 disabled:text-[#1E4D3E]"
               >
-                <b.icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#8A6D32]" />
+                <b.icon aria-hidden="true" className="h-6 w-6 shrink-0 text-[#1E4D3E]" strokeWidth={1.75} />
                 <span role="status">{b.waiting ? b.done : b.ask}</span>
               </button>
             ))}
@@ -392,13 +397,13 @@ export function OrderMenu({ token }: { token: string }) {
         ) : (
           <>
             {allCategories.length > 1 && (
-              <nav aria-label="Categories" className="flex gap-2 overflow-x-auto px-3 py-2.5 [scrollbar-width:none]">
+              <nav aria-label="Categories" className="flex gap-3 overflow-x-auto px-4 py-4 [scrollbar-width:none]">
                 {[{ id: "", name: "All" }, ...allCategories].map((c) => {
                   const photo = menu.items.find((i) => i.category_id === c.id && i.image)?.image
                   const isOn = selected === c.id
                   return (
-                    <button key={c.id} onClick={() => setSelected(c.id)} aria-pressed={isOn} className="flex w-12 shrink-0 flex-col items-center gap-1">
-                      <span className={`flex h-11 w-11 items-center justify-center overflow-hidden rounded-full ${isOn ? "bg-[#C8A96A] p-0.5 text-[#111113]" : "bg-zinc-100 text-zinc-600"}`}>
+                    <button key={c.id} onClick={() => setSelected(c.id)} aria-pressed={isOn} className="flex w-16 shrink-0 flex-col items-center gap-2">
+                      <span className={`flex h-16 w-16 items-center justify-center overflow-hidden rounded-full ${isOn ? "bg-[#1E4D3E] p-1 text-white" : "bg-white p-1.5 text-[#1E4D3E] shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)]"}`}>
                         {photo ? (
                           <img src={photo} alt="" className="h-full w-full rounded-full object-cover" />
                         ) : c.id ? (
@@ -415,15 +420,15 @@ export function OrderMenu({ token }: { token: string }) {
             )}
 
             {banner && (
-              <section aria-label="Offer" className="relative mx-3 h-32 overflow-hidden rounded-2xl bg-[#111113] text-white">
+              <section aria-label="Offer" className="relative mx-4 h-44 overflow-hidden rounded-3xl bg-gradient-to-br from-[#1E4D3E] to-[#58C9A3] text-white">
                 {banner.dish?.image && (
                   <>
-                    <img src={banner.dish.image} alt="" className="absolute inset-y-0 right-0 h-full w-3/5 object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#111113] via-[#111113]/90 to-transparent" />
+                    <img src={banner.dish.image} alt="" className="absolute inset-y-0 right-0 h-full w-1/2 object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#1E4D3E] via-[#1E4D3E]/85 to-transparent" />
                   </>
                 )}
                 <div className={`relative flex h-full flex-col justify-center gap-0.5 p-3 ${banner.dish?.image ? "w-3/5" : ""}`}>
-                  <h2 className="line-clamp-2 text-lg font-bold leading-tight text-[#E3CB96]">{banner.title}</h2>
+                  <h2 className="line-clamp-2 text-lg font-bold leading-tight text-white">{banner.title}</h2>
                   {banner.dish && (
                     <>
                       <p className="truncate text-xs text-white/85">
@@ -431,7 +436,7 @@ export function OrderMenu({ token }: { token: string }) {
                         {formatCurrency(Number(banner.dish.price))}
                       </p>
                       {canOrder && (
-                        <button onClick={() => add(banner.dish!)} className="mt-1 flex h-9 w-fit items-center gap-1.5 rounded-full bg-white px-4 text-[11px] font-bold text-zinc-900">
+                        <button onClick={() => add(banner.dish!)} className="mt-2 flex h-10 w-fit items-center gap-1.5 rounded-full bg-[#1E4D3E] px-5 text-xs font-semibold text-white">
                           Add to cart <ArrowRight className="h-3.5 w-3.5" />
                         </button>
                       )}
@@ -443,8 +448,8 @@ export function OrderMenu({ token }: { token: string }) {
 
             {bestsellers.length > 0 && (
               <section className="mt-3">
-                <h2 className="flex h-8 items-center px-3 text-sm font-extrabold text-zinc-900">Bestsellers</h2>
-                <div className="flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">{bestsellers.map(card)}</div>
+                <h2 className="flex h-8 items-center px-4 text-base font-bold text-zinc-900">Bestsellers</h2>
+                <div className="flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none]">{bestsellers.map(card)}</div>
               </section>
             )}
 
@@ -460,15 +465,15 @@ export function OrderMenu({ token }: { token: string }) {
               const dishes = shown.filter((i) => i.category_id === category.id)
               return (
                 <section key={category.id} className="mt-3">
-                  <div className="flex items-center justify-between px-3">
-                    <h2 className="text-sm font-extrabold text-zinc-900">{category.name}</h2>
+                  <div className="flex items-center justify-between px-4">
+                    <h2 className="text-base font-bold text-zinc-900">{category.name}</h2>
                     {asRows && (
-                      <button onClick={() => { setSelected(category.id); window.scrollTo({ top: 0, behavior: "smooth" }) }} className="flex h-8 items-center gap-1 text-[11px] font-bold text-[#8A6D32]">
-                        See all <ArrowRight className="h-3.5 w-3.5" />
+                      <button onClick={() => { setSelected(category.id); window.scrollTo({ top: 0, behavior: "smooth" }) }} className="flex h-8 items-center gap-1 text-xs font-medium text-zinc-500">
+                        See All
                       </button>
                     )}
                   </div>
-                  <div className={asRows ? "flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" : "grid grid-cols-3 gap-1.5 px-3 pt-1"}>
+                  <div className={asRows ? "flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none]" : "grid grid-cols-2 gap-3 px-4 pt-2"}>
                     {dishes.map(card)}
                   </div>
                 </section>
@@ -500,7 +505,7 @@ export function OrderMenu({ token }: { token: string }) {
                         add(viewing)
                         setViewing(null)
                       }}
-                      className="h-11 rounded-xl bg-[#111113] px-8 text-xs font-bold text-white"
+                      className="h-11 rounded-xl bg-[#1E4D3E] px-8 text-xs font-bold text-white"
                     >
                       {hasOptions(viewing) ? "Choose options" : "Add to cart"}
                     </button>
@@ -513,19 +518,33 @@ export function OrderMenu({ token }: { token: string }) {
 
         {choosing && <DishChooser dish={choosing} onClose={() => setChoosing(null)} onAdd={(choice) => change(choice, 1)} />}
 
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-100 bg-white pb-[env(safe-area-inset-bottom)]">
-          <div className="mx-auto grid max-w-md grid-cols-4">
+        {/* The cart has its own button, shown only once something is in it */}
+        {dishCount > 0 && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md justify-end px-3">
+            <button
+              onClick={() => setCartOpen(true)}
+              aria-label={`Open cart, ${countLabel}`}
+              className="pointer-events-auto relative flex h-14 w-14 items-center justify-center rounded-full bg-[#1E4D3E] text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.55)]"
+            >
+              <ShoppingCart className="h-6 w-6" />
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-zinc-900 px-1 text-[11px] font-bold text-white">{dishCount}</span>
+            </button>
+          </div>
+        )}
+
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md px-6">
+          <div className="flex items-center justify-between gap-2 rounded-full bg-white p-2 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.3)]">
             {tabs.map((item) => (
               <button
                 key={item.label}
                 onClick={item.onClick}
                 aria-current={item.active ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${item.active ? "text-[#8A6D32]" : "text-zinc-500"}`}
+                className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-xs font-semibold ${item.active ? "bg-[#EAF2EF] text-[#1E4D3E]" : "text-zinc-500"}`}
               >
                 <span className="relative">
                   <item.icon className="h-5 w-5" />
                   {item.badge > 0 && (
-                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C8A96A] px-1 text-[10px] font-bold text-[#111113]">{item.badge}</span>
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1E4D3E] px-1 text-[10px] font-bold text-white">{item.badge}</span>
                   )}
                 </span>
                 {item.label}
@@ -597,7 +616,7 @@ export function OrderMenu({ token }: { token: string }) {
               <button
                 onClick={placeOrder}
                 disabled={isSending || !canOrder || lines.length === 0}
-                className="h-14 w-full rounded-2xl bg-[#111113] text-xs font-bold text-white disabled:opacity-60"
+                className="h-14 w-full rounded-2xl bg-[#1E4D3E] text-xs font-bold text-white disabled:opacity-60"
               >
                 {isSending ? "Sending..." : "Place order"}
               </button>
