@@ -145,6 +145,26 @@ export function OrderMenu({ token }: { token: string }) {
     setCart((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !gone.some(([g]) => g === key))))
   }, [menu, cart])
 
+  // Bestsellers move along by themselves. A touch holds them still for a while, so the guest stays in control.
+  const bestRow = useRef<HTMLDivElement>(null)
+  const touchedAt = useRef(0)
+  const holdSlides = () => {
+    touchedAt.current = Date.now()
+  }
+  useEffect(() => {
+    // Not for people who have asked their phone for less movement
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const timer = setInterval(() => {
+      const row = bestRow.current
+      if (!row || document.hidden || Date.now() - touchedAt.current < 6000) return
+      const cards = Array.from(row.children) as HTMLElement[]
+      const atEnd = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4
+      const next = cards.map((c) => c.offsetLeft - cards[0].offsetLeft).find((left) => left > row.scrollLeft + 8)
+      row.scrollTo({ left: atEnd ? 0 : next ?? 0, behavior: "smooth" })
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [])
+
   if (!menu) {
     return (
       <p className="min-h-screen bg-[#F8F8F8] p-10 text-center text-xs text-zinc-600" role="status">
@@ -155,7 +175,6 @@ export function OrderMenu({ token }: { token: string }) {
 
   const query = search.trim().toLowerCase()
   const shown = menu.items.filter((i) => (!vegOnly || i.veg) && (!query || `${i.name} ${i.description ?? ""}`.toLowerCase().includes(query)))
-  const today = menu.info?.hours.find((h) => h.day === new Date().getDay())
   // The same dish with different choices is a separate line
   const change = (choice: Choice, by: number) => {
     const key = [choice.id, choice.variantId, ...choice.addonIds].join("|")
@@ -280,29 +299,64 @@ export function OrderMenu({ token }: { token: string }) {
     </span>
   )
 
-  const card = (item: Dish) => {
-    const inCart = lines.filter((l) => l.id === item.id).reduce((sum, l) => sum + l.quantity, 0)
+  const inCartOf = (id: string) => lines.filter((l) => l.id === id).reduce((sum, l) => sum + l.quantity, 0)
+
+  // A bestseller: the photo fills the card, with the name and price on a dark fade at the bottom
+  const featured = (item: Dish) => {
+    const inCart = inCartOf(item.id)
+    const counting = !hasOptions(item) && inCart > 0
     return (
-      <article key={item.id} className={`flex flex-col min-w-0 rounded-3xl bg-white p-2 shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)] ${asRows ? "w-40 shrink-0 snap-start" : ""}`}>
+      <article key={item.id} className="relative h-44 w-[70%] shrink-0 snap-start overflow-hidden rounded-3xl bg-zinc-800 text-white">
+        <button onClick={() => setViewing(item)} aria-label={`Details of ${item.name}`} className="absolute inset-0 block">
+          <img src={item.image ?? DISH_PLACEHOLDER} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+        </button>
+        {/* Lets taps on the text fall through to the photo, which opens the dish */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-semibold">
+              {item.veg && vegMark}
+              {item.name}
+            </h3>
+            <p className="text-sm font-bold tabular-nums">{formatCurrency(Number(item.price))}</p>
+          </div>
+          {!canOrder ? null : counting ? (
+            <div className="pointer-events-auto">{stepper({ id: item.id, variantId: null, addonIds: [] }, inCart, item.name)}</div>
+          ) : (
+            <button onClick={() => add(item)} aria-label={`Add ${item.name}`} className="pointer-events-auto relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1E4D3E] text-white">
+              <Plus className="h-5 w-5" />
+              {inCart > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-bold text-white">{inCart}</span>}
+            </button>
+          )}
+        </div>
+      </article>
+    )
+  }
+
+  // Every other dish, three across
+  const card = (item: Dish) => {
+    const inCart = inCartOf(item.id)
+    return (
+      <article key={item.id} className={`flex flex-col min-w-0 bg-white shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)] rounded-2xl p-1.5 ${asRows ? "w-[calc((100%-1rem)/3)] shrink-0 snap-start" : ""}`}>
         <div className="relative">
           <button onClick={() => setViewing(item)} aria-label={`Details of ${item.name}`} className="block w-full">
-          <img src={item.image ?? DISH_PLACEHOLDER} alt="" loading="lazy" className="aspect-square w-full rounded-2xl bg-white object-cover" />
+          <img src={item.image ?? DISH_PLACEHOLDER} alt="" loading="lazy" className="aspect-square w-full rounded-xl bg-white object-cover" />
           </button>
           {canOrder && !hasOptions(item) && inCart > 0 && (
             <div className="absolute inset-x-0 bottom-1 flex justify-center px-1">{stepper({ id: item.id, variantId: null, addonIds: [] }, inCart, item.name)}</div>
           )}
         </div>
-        <h3 className="mt-2 px-1 text-sm font-semibold text-zinc-900">
+        <h3 className="mt-1.5 px-0.5 text-xs font-semibold text-zinc-900">
           <button onClick={() => setViewing(item)} className="block w-full truncate text-left">
             {item.veg && vegMark}
             {item.name}
           </button>
         </h3>
-        <div className="mt-auto flex h-10 items-center justify-between gap-1 pl-1">
-          <p className="text-sm font-bold tabular-nums text-zinc-900">{formatCurrency(Number(item.price))}</p>
+        <div className="mt-auto flex h-8 items-center justify-between gap-1 pl-0.5">
+          <p className="text-xs font-bold tabular-nums text-zinc-900">{formatCurrency(Number(item.price))}</p>
           {!canOrder ? null : !hasOptions(item) && inCart > 0 ? null : (
-            <button onClick={() => add(item)} aria-label={`Add ${item.name}`} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1E4D3E] text-white">
-              <Plus className="h-5 w-5" />
+            <button onClick={() => add(item)} aria-label={`Add ${item.name}`} className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1E4D3E] text-white">
+              <Plus className="h-4 w-4" />
               {inCart > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-bold text-white">{inCart}</span>}
             </button>
           )}
@@ -332,9 +386,6 @@ export function OrderMenu({ token }: { token: string }) {
               <h1 className="mt-4 break-words text-[1.75rem] font-bold leading-[1.15] tracking-tight">
                 {menu.restaurant},<span className="block text-[#1E4D3E]">served to your table.</span>
               </h1>
-              <p className="mt-1.5 line-clamp-2 text-xs text-zinc-500">
-                {menu.info?.description || (today && (today.closed ? "Closed today" : `Open today ${today.open} to ${today.close}`))}
-              </p>
             </>
           )}
           {view === "menu" && (
@@ -423,8 +474,7 @@ export function OrderMenu({ token }: { token: string }) {
               <section aria-label="Offer" className="relative mx-4 h-44 overflow-hidden rounded-3xl bg-gradient-to-br from-[#1E4D3E] to-[#58C9A3] text-white">
                 {banner.dish?.image && (
                   <>
-                    <img src={banner.dish.image} alt="" className="absolute inset-y-0 right-0 h-full w-1/2 object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#1E4D3E] via-[#1E4D3E]/85 to-transparent" />
+                    <img src={banner.dish.image} alt="" className="absolute inset-y-0 right-0 h-full w-3/5 object-cover [mask-image:linear-gradient(to_right,transparent,black_65%)]" />
                   </>
                 )}
                 <div className={`relative flex h-full flex-col justify-center gap-0.5 p-3 ${banner.dish?.image ? "w-3/5" : ""}`}>
@@ -449,7 +499,15 @@ export function OrderMenu({ token }: { token: string }) {
             {bestsellers.length > 0 && (
               <section className="mt-3">
                 <h2 className="flex h-8 items-center px-4 text-base font-bold text-zinc-900">Bestsellers</h2>
-                <div className="flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none]">{bestsellers.map(card)}</div>
+                <div
+                  ref={bestRow}
+                  onPointerDown={holdSlides}
+                  onTouchMove={holdSlides}
+                  onWheel={holdSlides}
+                  className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none]"
+                >
+                  {bestsellers.map(featured)}
+                </div>
               </section>
             )}
 
@@ -473,7 +531,7 @@ export function OrderMenu({ token }: { token: string }) {
                       </button>
                     )}
                   </div>
-                  <div className={asRows ? "flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none]" : "grid grid-cols-2 gap-3 px-4 pt-2"}>
+                  <div className={asRows ? "flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none]" : "grid grid-cols-3 gap-2 px-4 pt-2"}>
                     {dishes.map(card)}
                   </div>
                 </section>
