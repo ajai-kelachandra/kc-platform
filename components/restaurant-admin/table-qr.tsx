@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import QRCode from "qrcode"
+import { Check, Copy, ExternalLink } from "lucide-react"
 import { showAlert, showConfirm } from "@/components/ui/app-dialogs"
 
 // Printed codes are permanent, so they should use the site's public address
@@ -91,19 +92,38 @@ export async function printTableQrs(restaurantName: string, tables: { number: st
 export function TableQr({ token, tableNumber }: { token: string; tableNumber: string }) {
   const [image, setImage] = useState("")
   const [link, setLink] = useState("")
+  const [copiedLink, setCopiedLink] = useState("")
 
   useEffect(() => {
     setLink(tableLink(token))
     QRCode.toDataURL(tableLink(token), { width: 440, margin: 1 }).then(setImage)
   }, [token])
 
+  const copy = () =>
+    navigator.clipboard
+      .writeText(link)
+      .then(() => setCopiedLink(link))
+      .catch(() => showAlert(link, "Copy this link"))
+  const copied = !!link && copiedLink === link
+
   return (
-    <div className="flex flex-col items-center gap-1 text-center">
-      {image && <img src={image} alt={`QR code for table ${tableNumber}`} width={180} height={180} />}
-      <p className="text-[11px] text-zinc-500">This table&apos;s permanent code.</p>
-      <a href={link} target="_blank" rel="noreferrer" className="break-all text-[10px] text-zinc-700 underline">
-        {link}
-      </a>
+    <div className="flex items-center gap-4 rounded-2xl bg-[#ECE9E7] p-3">
+      {/* The frame stays white in dark mode too, so phones can read the code */}
+      <div className="flex h-[148px] w-[148px] shrink-0 items-center justify-center rounded-xl bg-[#fff] shadow-sm">
+        {image && <img src={image} alt={`QR code for table ${tableNumber}`} width={135} height={135} />}
+      </div>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div>
+          <p className="text-sm font-bold text-zinc-900">Scan to order</p>
+          <p className="text-[11px] text-zinc-500">Table {tableNumber}&apos;s permanent code.</p>
+        </div>
+        <a href={link} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-lg bg-black px-3 py-2 text-[11px] font-semibold text-white">
+          <ExternalLink className="h-3.5 w-3.5" /> Open menu
+        </a>
+        <button type="button" onClick={copy} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[11px] font-semibold text-zinc-700">
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied" : "Copy link"}
+        </button>
+      </div>
     </div>
   )
 }

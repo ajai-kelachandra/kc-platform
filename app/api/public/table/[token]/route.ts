@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { billReady } from "@/lib/order-status"
 
 // Public: diners are not signed in. The database functions check the table code.
 type Params = { params: Promise<{ token: string }> }
@@ -44,6 +45,10 @@ export async function POST(request: Request, { params }: Params) {
     const db = await createClient()
     const kind = String(body.kind ?? "")
     if (body.action === "help" && !["WAITER", "BILL"].includes(kind)) return NextResponse.json({ error: "Please ask the staff." }, { status: 400 })
+    if (body.action === "help" && kind === "BILL") {
+      const menu = await db.rpc("qr_menu", { p_token: token })
+      if (!billReady(menu.data?.orders ?? [])) return NextResponse.json({ error: "You can ask for the bill once your food has been served." }, { status: 400 })
+    }
     const { error } =
       body.action === "clean"
         ? await db.rpc("qr_request_cleaning", { p_token: token })

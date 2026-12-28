@@ -250,7 +250,7 @@ export function RestaurantAdminShell({ children }: { children: React.ReactNode }
           </div>
         </div>
         {/* Kitchen logins cannot read tables; their screen has its own sound */}
-        {restaurant && !isKitchen && !isLocked && <OrderAlerts role={restaurant.role} />}
+        {restaurant && !isKitchen && !isLocked && <OrderAlerts />}
       </SearchContext.Provider>
     </Context.Provider>
   )

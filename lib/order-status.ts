@@ -17,3 +17,9 @@ export function orderActions(status: string, manualAccept: boolean) {
 
 /** Orders that are not charged */
 export const isVoid = (status: string) => status === "CANCELLED" || status === "REJECTED"
+
+/** A table can ask for the bill once something has been served and nothing is still on the way. */
+export function billReady(orders: { status: string }[]) {
+  const charged = orders.filter((o) => !isVoid(o.status))
+  return charged.length > 0 && charged.every((o) => o.status === "SERVED" || o.status === "COMPLETED")
+}

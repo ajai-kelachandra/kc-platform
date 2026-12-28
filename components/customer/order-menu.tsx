@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowRight, BellRing, ClipboardList, Home, LayoutGrid, Minus, Plus, Receipt, Search, ShoppingCart, Sparkles } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
+import { billReady } from "@/lib/order-status"
 import { DISH_PLACEHOLDER } from "@/lib/dish-placeholder"
 import { usePolling } from "@/lib/use-polling"
 import { useLive } from "@/lib/use-live"
@@ -202,6 +203,7 @@ export function OrderMenu({ token }: { token: string }) {
     { kind: "BILL" as const, icon: Receipt, ask: "Ask for bill", done: "Bill requested", waiting: menu.requests?.includes("BILL"), available: menu.requests != null },
     { kind: "CLEAN" as const, icon: Sparkles, ask: "Clean table", done: "Cleaning requested", waiting: !!menu.cleaning, available: menu.cleaning != null },
   ].filter((b) => b.available)
+  const canAskBill = billReady(menu.orders)
 
   const noteField = (line: (typeof lines)[number], dish: string) => (
     <input
@@ -428,11 +430,12 @@ export function OrderMenu({ token }: { token: string }) {
               <button
                 key={b.kind}
                 onClick={() => askForHelp(b.kind)}
-                disabled={b.waiting}
-                className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-2.5 text-center text-[11px] font-semibold leading-tight shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)] text-zinc-900 disabled:text-[#1E4D3E]"
+                disabled={b.waiting || (b.kind === "BILL" && !canAskBill)}
+                className={`flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white px-2 py-2.5 text-center text-[11px] font-semibold leading-tight shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)] ${b.waiting ? "text-[#1E4D3E]" : "text-zinc-900 disabled:opacity-50"}`}
               >
                 <b.icon aria-hidden="true" className="h-6 w-6 shrink-0 text-[#1E4D3E]" strokeWidth={1.75} />
                 <span role="status">{b.waiting ? b.done : b.ask}</span>
+                {b.kind === "BILL" && !b.waiting && !canAskBill && <span className="text-[10px] font-normal">After food is served</span>}
               </button>
             ))}
           </div>

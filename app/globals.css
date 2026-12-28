@@ -204,7 +204,11 @@ html[data-admin-theme="dark"] [class~="bg-red-100"] { background-color: rgba(244
 html[data-admin-theme="dark"] [class~="bg-amber-100"],
 html[data-admin-theme="dark"] [class~="bg-amber-50"],
 html[data-admin-theme="dark"] [class~="bg-amber-100/70"] { background-color: rgba(245, 158, 11, 0.16); }
+html[data-admin-theme="dark"] [class~="bg-emerald-50"],
 html[data-admin-theme="dark"] [class~="bg-emerald-100"] { background-color: rgba(16, 185, 129, 0.16); }
+/* The table card with a new order: its class is marked important, so this has to be too */
+html[data-admin-theme="dark"] [class~="!bg-emerald-50"] { background-color: rgba(16, 185, 129, 0.16) !important; }
+html[data-admin-theme="dark"] [class~="bg-rose-50"] { background-color: rgba(244, 63, 94, 0.16); }
 html[data-admin-theme="dark"] [class~="text-rose-700"],
 html[data-admin-theme="dark"] [class~="text-red-700"] { color: #fda4af; }
 html[data-admin-theme="dark"] [class~="text-amber-700"],
@@ -248,4 +252,22 @@ html[data-admin-theme="dark"] body:has(.restaurant-admin) :focus-visible {
   outline: none;
   --tw-ring-offset-shadow: 0 0 #0000;
   --tw-ring-shadow: 0 0 #0000;
+}
+
+/* A new order in the table popup slides in, then glows gently until it is moved on.
+   The glow is inset so the scrolling list around it does not cut it off. */
+.new-order-focus {
+  box-shadow: inset 0 0 0 2px #10b981;
+  animation: new-order-in 0.35s ease-out, new-order-glow 1.6s ease-in-out 0.35s infinite;
+}
+@keyframes new-order-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes new-order-glow {
+  0%, 100% { box-shadow: inset 0 0 0 1px #10b981, inset 0 0 0 rgba(16, 185, 129, 0); }
+  50% { box-shadow: inset 0 0 0 2px #10b981, inset 0 0 18px rgba(16, 185, 129, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-order-focus { animation: none; }
 }

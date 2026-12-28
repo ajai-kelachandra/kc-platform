@@ -17,6 +17,7 @@ import { useLive } from "@/lib/use-live"
 import { formatCurrency } from "@/lib/utils"
 import { isVoid } from "@/lib/order-status"
 import { OrderActions } from "@/components/restaurant-admin/order-actions"
+import { RequestRow } from "@/components/restaurant-admin/request-row"
 import {
   Dialog,
   DialogContent,
@@ -97,9 +98,10 @@ function TableOrderList({ orders, busy, manualAccept, onStatus }: { orders: Orde
   }
   return (
     <div className="max-h-64 space-y-2 overflow-y-auto text-xs">
-      {orders.map((order) => (
-        <div key={order.id} className="space-y-2 rounded-xl bg-[#ECE9E7] p-3">
+      {[...orders].sort((a, b) => Number(b.status === "NEW") - Number(a.status === "NEW")).map((order) => (
+        <div key={order.id} className={`space-y-2 rounded-xl p-3 ${order.status === "NEW" ? "new-order-focus bg-emerald-50" : "bg-[#ECE9E7]"}`}>
           {order.number && <p className="font-semibold text-zinc-900">Order {order.number}</p>}
+          {order.notes && <p className="text-[11px] text-amber-700">Note: {order.notes}</p>}
           <ul className="space-y-1">
             {order.items.map((item, i) => (
               <li key={i} className="flex justify-between gap-3 text-zinc-700">
@@ -246,7 +248,7 @@ export default function RestaurantOrdersPage() {
       {/* Wide screens: the figures lead. Phones: the tables lead and the figures follow them. */}
       <div className="max-md:hidden">{stats}</div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_15rem]">
         <div className="space-y-5">
           <section className={PANEL}>
             <PanelTitle title="Tables" hint="Start a session so guests can order from the table's QR code">
@@ -282,12 +284,14 @@ export default function RestaurantOrdersPage() {
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-zinc-300 bg-zinc-200" /> Free</span>
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-zinc-900 bg-white" /> In session</span>
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-rose-500 bg-white" /> Needs attention</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-emerald-500 bg-emerald-100" /> New order placed</span>
             </div>
 
             <div className="grid grid-cols-3 gap-x-2 gap-y-5 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-5">
               {visible.map((table) => {
                 const style = STYLES[stateOf(table)]
-                const alert = hasNewOrder(table) ? "New order" : calling(table) ? REQUEST_LABEL[calling(table)!] : null
+                const ordered = hasNewOrder(table)
+                const alert = ordered ? "New order placed" : calling(table) ? REQUEST_LABEL[calling(table)!] : null
                 return (
                   <div key={table.id} className="mx-auto flex w-full max-w-36 flex-col gap-2">
                     <div className="space-y-1">
@@ -295,12 +299,12 @@ export default function RestaurantOrdersPage() {
                       <button
                         onClick={() => setSelectedId(table.id)}
                         aria-label={`Table ${table.number}, ${style.label}`}
-                        className={`relative flex h-24 w-full flex-col items-center justify-center gap-0.5 rounded-2xl border shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:translate-y-0 ${style.table} ${alert ? "!border-rose-500 ring-2 ring-rose-500/15" : ""}`}
+                        className={`relative flex h-24 w-full flex-col items-center justify-center gap-0.5 rounded-2xl border shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:translate-y-0 ${style.table} ${ordered ? "!border-emerald-500 !bg-emerald-50 ring-2 ring-emerald-500/25" : alert ? "!border-rose-500 ring-2 ring-rose-500/15" : ""}`}
                       >
                         {alert && (
                           <span className="absolute -right-1.5 -top-1.5 flex h-3.5 w-3.5" aria-hidden="true">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                            <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-rose-500" />
+                            <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${ordered ? "bg-emerald-400" : "bg-rose-400"}`} />
+                            <span className={`relative inline-flex h-3.5 w-3.5 rounded-full ${ordered ? "bg-emerald-500" : "bg-rose-500"}`} />
                           </span>
                         )}
                         <span className="text-[10px] uppercase tracking-wide text-zinc-400">Table</span>
@@ -308,12 +312,14 @@ export default function RestaurantOrdersPage() {
                         {table.openedAt ? (
                           <>
                             {alert ? (
-                              <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">{alert}</span>
+                              <span className={`rounded-md px-1.5 py-0.5 text-center text-[10px] font-medium leading-tight ${ordered ? "bg-emerald-600 text-white" : "bg-rose-600 text-[#fff]"}`}>{alert}</span>
                             ) : (
                               <span className="text-[12px] font-semibold tabular-nums">{formatCurrency(tableTotal(table))}</span>
                             )}
                             <span className="text-[10px] text-zinc-400">{elapsed(table.openedAt)}</span>
                           </>
+                        ) : alert ? (
+                          <span className={`rounded-md px-1.5 py-0.5 text-center text-[10px] font-medium leading-tight ${ordered ? "bg-emerald-600 text-white" : "bg-rose-600 text-[#fff]"}`}>{alert}</span>
                         ) : (
                           <span className="text-[10px] text-zinc-500">{table.seats} seats</span>
                         )}
@@ -419,17 +425,17 @@ export default function RestaurantOrdersPage() {
               const orders = table.orders.filter((o) => !isVoid(o.status))
               const served = orders.filter((o) => o.status === "SERVED" || o.status === "COMPLETED").length
               return (
-                <button key={table.id} onClick={() => setSelectedId(table.id)} className={`${PANEL} group flex w-full gap-3 text-left transition hover:bg-white hover:shadow-sm`}>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-base text-white">{table.number}</span>
-                  <span className="min-w-0 flex-1 space-y-2">
+                <button key={table.id} onClick={() => setSelectedId(table.id)} className={`${PANEL} group flex w-full items-center gap-2 !p-2 text-left transition hover:bg-white hover:shadow-sm`}>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-xs text-white">{table.number}</span>
+                  <span className="min-w-0 flex-1 space-y-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs text-zinc-500">Table {table.number} · {elapsed(table.openedAt!)}</span>
-                      <span className="text-base tabular-nums text-zinc-900">{formatCurrency(tableTotal(table))}</span>
+                      <span className="text-[11px] text-zinc-500">Table {table.number} · {elapsed(table.openedAt!)}</span>
+                      <span className="text-xs tabular-nums text-zinc-900">{formatCurrency(tableTotal(table))}</span>
                     </span>
-                    <span className="block h-1.5 overflow-hidden rounded-full bg-white">
+                    <span className="block h-1 overflow-hidden rounded-full bg-white">
                       <span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${orders.length ? (served / orders.length) * 100 : 0}%` }} />
                     </span>
-                    <span className="block text-[11px] text-zinc-500">
+                    <span className="block text-[10px] text-zinc-500">
                       {orders.length === 0 ? "No orders yet" : `${served} of ${orders.length} ${orders.length === 1 ? "order" : "orders"} served`}
                     </span>
                   </span>
@@ -455,16 +461,13 @@ export default function RestaurantOrdersPage() {
                   {requests
                     .filter((r) => r.table === selected.number)
                     .map((request) => (
-                      <div key={request.id} className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 p-3 text-xs text-zinc-900">
-                        <span className="font-bold">{REQUEST_LABEL[request.kind] ?? "Needs help"}</span>
-                        <button
-                          disabled={isSaving}
-                          onClick={() => send({ action: "doneRequest", requestId: request.id })}
-                          className="rounded-lg bg-black px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
-                        >
-                          Done
-                        </button>
-                      </div>
+                      <RequestRow
+                        key={request.id}
+                        kind={request.kind}
+                        label={REQUEST_LABEL[request.kind] ?? "Needs help"}
+                        busy={isSaving}
+                        onDone={() => send({ action: "doneRequest", requestId: request.id })}
+                      />
                     ))}
                 </div>
               )}
