@@ -37,9 +37,14 @@ export default function Home() {
     <div className="min-h-screen w-full bg-[#F6F5F2] text-[#111113]">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <img src="/kc-and-co-logo.png" alt="KC and CO" width={800} height={204} className="h-auto w-28 sm:w-32" />
-        <Link href="/admin/login" className={`${button} h-10 border border-[#111113]/20 hover:border-[#111113]`}>
-          Restaurant login
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/admin/login" className={`${button} h-10 border border-[#111113]/20 !px-4 hover:border-[#111113] sm:!px-6`}>
+            Restaurant login
+          </Link>
+          <Link href="/signup" className={`${button} h-10 bg-[#111113] !px-4 text-white hover:bg-black sm:!px-6`}>
+            Sign up
+          </Link>
+        </div>
       </header>
 
       <main>
@@ -54,8 +59,8 @@ export default function Home() {
                 within seconds.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/admin/login" className={`${button} bg-[#C8A96A] text-[#111113] hover:bg-[#D8BC80]`}>
-                  Restaurant login
+                <Link href="/signup" className={`${button} bg-[#C8A96A] text-[#111113] hover:bg-[#D8BC80]`}>
+                  Sign up
                 </Link>
                 <a href="#how" className={`${button} border border-white/20 text-white hover:border-white/60`}>
                   See how it works
